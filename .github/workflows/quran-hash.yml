@@ -1,0 +1,36 @@
+name: فحص بصمة ملف القرآن
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hash:
+    name: حساب البصمة دون تعديل الملفات
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: تنزيل ملفات المشروع
+        uses: actions/checkout@v4
+
+      - name: فحص الملف وعدد الآيات
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          path = Path("assets/quran/source/quran-uthmani.txt")
+          raw = path.read_bytes()
+
+          lines = [
+              line.strip()
+              for line in raw.decode("utf-8-sig").splitlines()
+              if line.strip() and not line.strip().startswith("#")
+          ]
+
+          print("البصمة الخام SHA-256:")
+          print(hashlib.sha256(raw).hexdigest())
+          print("عدد أسطر الآيات:")
+          print(len(lines))
+          print("حجم الملف بالبايت:")
+          print(len(raw))
+          PY
