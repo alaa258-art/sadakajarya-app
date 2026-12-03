@@ -25,11 +25,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: إعداد Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
 
       - name: إعداد Flutter
         uses: subosito/flutter-action@v2
@@ -60,6 +59,16 @@ jobs:
               's/android:label="sadakajarya"/android:label="صدقة جارية"/' \
               android/app/src/main/AndroidManifest.xml
           fi
+
+      - name: تفعيل تخزين Gradle المؤقت
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: قبول تراخيص Android
         shell: bash
@@ -150,12 +159,6 @@ jobs:
 
       - name: تشغيل الاختبارات
         run: flutter test --reporter expanded
-
-      - name: تنظيف ملفات البناء السابقة
-        run: flutter clean
-
-      - name: إعادة تثبيت الحزم بعد التنظيف
-        run: flutter pub get
 
       - name: بناء ملف APK
         run: flutter build apk --release
