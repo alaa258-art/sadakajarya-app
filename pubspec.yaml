@@ -1,10 +1,10 @@
 name: sadakajarya
 description: صدقة جارية - حفظ القرآن وتدبره والصدقة الجارية
-publish_to: 'none'
-version: 0.1.0+1
+publish_to: "none"
+version: 0.2.0+2
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
+  sdk: ">=3.3.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -12,6 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^2.5.1
+  shared_preferences: ^2.3.2
   crypto: ^3.0.3
 
 dev_dependencies:
@@ -21,3 +22,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/quran/hafs/ayahs.json
+    - assets/quran/hafs/checksums.json
