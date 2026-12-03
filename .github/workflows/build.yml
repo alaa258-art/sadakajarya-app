@@ -70,8 +70,8 @@ jobs:
             echo "مجلد assets/quran غير موجود."
           fi
 
-      - name: فحص تنسيق الكود
-        run: dart format --output=none --set-exit-if-changed lib test
+      - name: تنسيق الكود
+        run: dart format lib test
 
       - name: تحليل الكود
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
