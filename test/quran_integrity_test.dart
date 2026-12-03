@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
+const kQuranTotalHash =
+    '7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
