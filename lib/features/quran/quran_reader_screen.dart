@@ -1,0 +1,322 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'quran_ayah.dart';
+import 'quran_repository.dart';
+import 'surah_data.dart';
+
+class QuranReaderScreen extends StatefulWidget {
+  final SurahInfo surah;
+
+  const QuranReaderScreen({
+    super.key,
+    required this.surah,
+  });
+
+  @override
+  State<QuranReaderScreen> createState() => _QuranReaderScreenState();
+}
+
+class _QuranReaderScreenState extends State<QuranReaderScreen> {
+  final QuranRepository _repository = QuranRepository();
+  final ScrollController _scrollController = ScrollController();
+
+  late Future<List<QuranAyah>> _ayahsFuture;
+
+  double _fontSize = 25;
+  bool _showControls = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _ayahsFuture = _repository.loadSurah(widget.surah.number);
+    _saveLastSurah();
+  }
+
+  Future<void> _saveLastSurah() async {
+    final preferences = await SharedPreferences.getInstance();
+
+    await preferences.setInt(
+      'last_surah',
+      widget.surah.number,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('سورة ${widget.surah.name}'),
+        actions: [
+          IconButton(
+            tooltip: 'حجم خط القراءة',
+            icon: const Icon(Icons.text_fields),
+            onPressed: () {
+              setState(() {
+                _showControls = !_showControls;
+              });
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: _showControls
+                ? Material(
+                    key: const ValueKey('font-controls'),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          const Text('حجم الخط'),
+                          Expanded(
+                            child: Slider(
+                              min: 20,
+                              max: 40,
+                              divisions: 10,
+                              value: _fontSize,
+                              label: _arabicNumber(_fontSize.round()),
+                              onChanged: (value) {
+                                setState(() {
+                                  _fontSize = value;
+                                });
+                              },
+                            ),
+                          ),
+                          Text(_arabicNumber(_fontSize.round())),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(
+                    key: ValueKey('no-font-controls'),
+                  ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<QuranAyah>>(
+              future: _ayahsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return _ErrorView(
+                    message: snapshot.error.toString(),
+                    onRetry: () {
+                      setState(() {
+                        _ayahsFuture = _repository.loadSurah(
+                          widget.surah.number,
+                        );
+                      });
+                    },
+                  );
+                }
+
+                final ayahs = snapshot.data ?? const <QuranAyah>[];
+
+                if (ayahs.isEmpty) {
+                  return const Center(
+                    child: Text('لم يتم العثور على آيات السورة'),
+                  );
+                }
+
+                return SelectionArea(
+                  child: ListView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(
+                      18,
+                      12,
+                      18,
+                      40,
+                    ),
+                    children: [
+                      _SurahHeader(surah: widget.surah),
+                      const SizedBox(height: 18),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            for (final ayah in ayahs) ...[
+                              TextSpan(text: ayah.text),
+                              TextSpan(
+                                text:
+                                    ' \u06DD${_arabicNumber(ayah.ayah)} ',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: _fontSize * 0.78,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        textAlign: TextAlign.justify,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontSize: _fontSize,
+                          height: 2.15,
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.color,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      FilledButton.icon(
+                        onPressed: () async {
+                          final preferences =
+                              await SharedPreferences.getInstance();
+
+                          await preferences.setInt(
+                            'last_surah',
+                            widget.surah.number,
+                          );
+
+                          if (!context.mounted) {
+                            return;
+                          }
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('تم حفظ موضع القراءة'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: const Text('حفظ موضع القراءة'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _arabicNumber(int number) {
+    const digits = '٠١٢٣٤٥٦٧٨٩';
+
+    return number
+        .toString()
+        .split('')
+        .map((character) => digits[int.parse(character)])
+        .join();
+  }
+}
+
+class _SurahHeader extends StatelessWidget {
+  final SurahInfo surah;
+
+  const _SurahHeader({
+    required this.surah,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
+        child: Column(
+          children: [
+            Text(
+              'سُورَةُ ${surah.name}',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${_arabicNumber(surah.number)} · '
+              '${_arabicNumber(surah.ayahCount)} آية',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _arabicNumber(int number) {
+    const digits = '٠١٢٣٤٥٦٧٨٩';
+
+    return number
+        .toString()
+        .split('')
+        .map((character) => digits[int.parse(character)])
+        .join();
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorView({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'تعذر تحميل نص القرآن',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: onRetry,
+              child: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
