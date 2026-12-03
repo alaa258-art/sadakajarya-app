@@ -5,7 +5,7 @@ import sys
 
 SRC = 'assets/quran/source/quran-uthmani.txt'
 OUT_DIR = 'assets/quran/hafs'
-REF_HASH = '32cc746d817cad9fd4366c7597bfceb177e7649233616c0a80309074b2eb99ee'
+REF_HASH = '7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326'
 
 if not os.path.exists(SRC):
     sys.exit('لم يُعثر على الملف المصدر: ' + SRC)
