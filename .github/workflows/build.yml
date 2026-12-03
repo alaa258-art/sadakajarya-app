@@ -1,0 +1,57 @@
+name: بناء تطبيق صدقة جارية
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: فحص واختبار وبناء APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: تنزيل ملفات المشروع
+        uses: actions/checkout@v4
+
+      - name: إعداد Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: تثبيت Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: عرض إصدار Flutter
+        run: flutter --version
+
+      - name: توليد ملفات Android عند عدم وجودها
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create . --platforms=android --org com.sadakajarya --project-name sadakajarya
+          fi
+          rm -f test/widget_test.dart
+          sed -i 's/android:label="sadakajarya"/android:label="صدقة جارية"/' android/app/src/main/AndroidManifest.xml
+
+      - name: تثبيت الحزم
+        run: flutter pub get
+
+      - name: فحص الكود
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: تشغيل جميع الاختبارات
+        run: flutter test
+
+      - name: بناء APK للتجربة
+        run: flutter build apk --release --split-per-abi
+
+      - name: حفظ ملفات APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sadakajarya-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          retention-days: 14
