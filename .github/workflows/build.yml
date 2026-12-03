@@ -2,25 +2,31 @@ name: بناء تطبيق صدقة جارية
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     name: فحص واختبار وبناء APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: تنزيل ملفات المشروع
+      - name: تنزيل ملفات المستودع
         uses: actions/checkout@v4
 
       - name: إعداد Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: تثبيت Flutter
+      - name: إعداد Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -32,26 +38,59 @@ jobs:
       - name: توليد ملفات Android عند عدم وجودها
         run: |
           if [ ! -d "android" ]; then
-            flutter create . --platforms=android --org com.sadakajarya --project-name sadakajarya
+            flutter create . \
+              --platforms=android \
+              --org com.sadakajarya \
+              --project-name sadakajarya
           fi
-          rm -f test/widget_test.dart
-          sed -i 's/android:label="sadakajarya"/android:label="صدقة جارية"/' android/app/src/main/AndroidManifest.xml
 
-      - name: تثبيت الحزم
+          rm -f test/widget_test.dart
+
+          sed -i \
+            's/android:label="sadakajarya"/android:label="صدقة جارية"/' \
+            android/app/src/main/AndroidManifest.xml
+
+      - name: تثبيت حزم Flutter
         run: flutter pub get
 
-      - name: فحص الكود
+      - name: تجهيز بيانات القرآن عند وجود أداة التحويل
+        run: |
+          if [ -f "tool/build_quran.py" ]; then
+            echo "بدء التحقق من ملف القرآن وتجهيز البيانات..."
+            python3 tool/build_quran.py
+          else
+            echo "لم يوجد tool/build_quran.py، سيتم تجاوز خطوة التحويل."
+          fi
+
+      - name: عرض ملفات القرآن الناتجة
+        run: |
+          if [ -d "assets/quran" ]; then
+            find assets/quran -maxdepth 3 -type f -print
+          else
+            echo "مجلد assets/quran غير موجود."
+          fi
+
+      - name: فحص تنسيق الكود
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: تحليل الكود
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: تشغيل جميع الاختبارات
-        run: flutter test
+      - name: تشغيل الاختبارات
+        run: flutter test --reporter expanded
 
-      - name: بناء APK للتجربة
-        run: flutter build apk --release --split-per-abi
+      - name: بناء ملف APK
+        run: flutter build apk --release
 
-      - name: حفظ ملفات APK
+      - name: تغيير اسم ملف APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             build/app/outputs/flutter-apk/sadakajarya-release.apk
+
+      - name: رفع ملف APK
         uses: actions/upload-artifact@v4
         with:
           name: sadakajarya-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          path: build/app/outputs/flutter-apk/sadakajarya-release.apk
+          if-no-files-found: error
           retention-days: 14
