@@ -1,12 +1,11 @@
 import 'dart:convert';
-const kQuranTotalHash =
-    '7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const kQuranTotalHash =
-    '32cc746d817cad9fd4366c7597bfceb177e7649233616c0a80309074b2eb99ee';
+    '7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326';
 
 void main() {
   const ayahsPath = 'assets/quran/hafs/ayahs.json';
