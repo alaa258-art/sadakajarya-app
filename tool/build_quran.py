@@ -15,8 +15,12 @@ file_hash = hashlib.sha256(raw).hexdigest()
 print('بصمة الملف المصدر:', file_hash)
 
 if file_hash != REF_HASH:
-    print('تحذير: البصمة تختلف عن البصمة المرجعية المسجلة')
-    print('المرجعية:', REF_HASH)
+    print('البصمة المحسوبة:', file_hash)
+    print('البصمة المرجعية:', REF_HASH)
+    sys.exit(
+        'خطأ: ملف القرآن لا يطابق النسخة المرجعية. '
+        'أُوقف التحويل لحماية النص من أي تغيير.'
+    )
 
 ayahs = []
 for line in raw.decode('utf-8-sig').splitlines():
