@@ -10,11 +10,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sadakajarya-android-build
+  cancel-in-progress: true
+
 jobs:
   build:
     name: فحص واختبار وبناء APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: تنزيل ملفات المستودع
@@ -25,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: إعداد Flutter
         uses: subosito/flutter-action@v2
@@ -32,10 +37,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: عرض إصدار Flutter
-        run: flutter --version
+      - name: عرض إصدارات بيئة البناء
+        run: |
+          flutter --version
+          java -version
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
 
       - name: توليد ملفات Android عند عدم وجودها
+        shell: bash
         run: |
           if [ ! -d "android" ]; then
             flutter create . \
@@ -46,31 +55,94 @@ jobs:
 
           rm -f test/widget_test.dart
 
-          sed -i \
-            's/android:label="sadakajarya"/android:label="صدقة جارية"/' \
-            android/app/src/main/AndroidManifest.xml
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i \
+              's/android:label="sadakajarya"/android:label="صدقة جارية"/' \
+              android/app/src/main/AndroidManifest.xml
+          fi
+
+      - name: قبول تراخيص Android
+        shell: bash
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+
+      - name: تثبيت Android NDK مع إعادة المحاولة
+        shell: bash
+        run: |
+          NDK_VERSION="28.2.13676358"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::تعذر العثور على sdkmanager"
+            exit 1
+          fi
+
+          if [ -f "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION/source.properties" ]; then
+            echo "إصدار NDK المطلوب مثبت بالفعل."
+            exit 0
+          fi
+
+          for attempt in 1 2 3; do
+            echo "محاولة تثبيت NDK رقم $attempt من 3"
+
+            rm -rf "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+            rm -rf "$ANDROID_SDK_ROOT/.temp"
+            rm -rf "$HOME/.android/cache"
+            rm -rf /tmp/PackageOperation*
+            mkdir -p "$HOME/.android/cache"
+
+            if "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
+              if [ -f "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION/source.properties" ]; then
+                echo "تم تثبيت NDK بنجاح."
+                exit 0
+              fi
+            fi
+
+            echo "فشلت المحاولة رقم $attempt."
+
+            if [ "$attempt" -lt 3 ]; then
+              WAIT_TIME=$((attempt * 20))
+              echo "إعادة المحاولة بعد $WAIT_TIME ثانية..."
+              sleep "$WAIT_TIME"
+            fi
+          done
+
+          echo "::error::تعذر تثبيت NDK بعد ثلاث محاولات"
+          exit 1
 
       - name: تثبيت حزم Flutter
         run: flutter pub get
 
-      - name: تجهيز بيانات القرآن عند وجود أداة التحويل
+      - name: تجهيز بيانات القرآن
+        shell: bash
         run: |
           if [ -f "tool/build_quran.py" ]; then
             echo "بدء التحقق من ملف القرآن وتجهيز البيانات..."
             python3 tool/build_quran.py
           else
-            echo "لم يوجد tool/build_quran.py، سيتم تجاوز خطوة التحويل."
+            echo "لم يوجد الملف tool/build_quran.py، سيتم تجاوز التحويل."
           fi
 
-      - name: عرض ملفات القرآن الناتجة
+      - name: عرض ملفات القرآن
+        shell: bash
         run: |
           if [ -d "assets/quran" ]; then
-            find assets/quran -maxdepth 3 -type f -print
+            find assets/quran -maxdepth 4 -type f -print
           else
             echo "مجلد assets/quran غير موجود."
           fi
 
-      - name: تنسيق الكود
+      - name: تنسيق ملفات Dart
         run: dart format lib test
 
       - name: تحليل الكود
@@ -79,13 +151,28 @@ jobs:
       - name: تشغيل الاختبارات
         run: flutter test --reporter expanded
 
+      - name: تنظيف ملفات البناء السابقة
+        run: flutter clean
+
+      - name: إعادة تثبيت الحزم بعد التنظيف
+        run: flutter pub get
+
       - name: بناء ملف APK
         run: flutter build apk --release
 
-      - name: تغيير اسم ملف APK
+      - name: تجهيز اسم ملف APK
+        shell: bash
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk \
-             build/app/outputs/flutter-apk/sadakajarya-release.apk
+          SOURCE_APK="build/app/outputs/flutter-apk/app-release.apk"
+          TARGET_APK="build/app/outputs/flutter-apk/sadakajarya-release.apk"
+
+          if [ ! -f "$SOURCE_APK" ]; then
+            echo "::error::لم يتم العثور على ملف APK الناتج"
+            exit 1
+          fi
+
+          cp "$SOURCE_APK" "$TARGET_APK"
+          ls -lh "$TARGET_APK"
 
       - name: رفع ملف APK
         uses: actions/upload-artifact@v4
