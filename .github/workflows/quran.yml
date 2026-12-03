@@ -1,0 +1,26 @@
+name: تحويل نص المصحف
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    name: توليد ayahs.json والبصمات
+    runs-on: ubuntu-latest
+    steps:
+      - name: تنزيل ملفات المشروع
+        uses: actions/checkout@v4
+
+      - name: تشغيل أداة التحويل
+        run: python3 tool/build_quran.py
+
+      - name: حفظ الملفات الناتجة
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add assets/quran/hafs/ayahs.json assets/quran/hafs/checksums.json
+          git diff --staged --quiet || git commit -m "توليد ملفات المصحف والبصمات"
+          git push
