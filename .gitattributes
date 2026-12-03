@@ -1,0 +1,4 @@
+• text=auto
+assets/quran/source/quran-uthmani.txt text eol=lf
+assets/quran/hafs/ayahs.json text eol=lf
+assets/quran/hafs/checksums.json text eol=lf
