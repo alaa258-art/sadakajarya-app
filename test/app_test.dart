@@ -42,5 +42,12 @@ void main() {
     await tester.tap(find.text('القرآن'));
     await tester.pumpAndSettle();
     expect(find.text('سورة الفاتحة'), findsOneWidget);
+  });  testWidgets('تبويب الصدقة يعرض الهدف وأعمال اليوم', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('الصدقة'));
+    await tester.pumpAndSettle();
+    expect(find.text('هدف الصدقة الشهري'), findsOneWidget);
+    expect(find.text('أعمال اليوم'), findsOneWidget);
+    expect(find.text('إطعام مسكين'), findsOneWidget);
   });
 }
