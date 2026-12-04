@@ -49,18 +49,31 @@ void main() {
     expect(find.text('هدف الصدقة الشهري'), findsOneWidget);
     expect(find.text('أعمال اليوم'), findsOneWidget);
     expect(find.text('إطعام مسكين'), findsOneWidget);
-  });  testWidgets('تبويب التدبر يعرض آية اليوم ويحفظ التأمل', (tester) async {
+  });   testWidgets('تبويب التدبر يعرض آية اليوم ويحفظ التأمل', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(430, 1200));
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
     await openApp(tester);
-    await tester.tap(find.text('التدبر'));
+
+    await tester.tap(find.text('التدبر').last);
     await tester.pumpAndSettle();
 
     expect(find.text('آية اليوم للتدبر'), findsOneWidget);
     expect(find.text('التفسير المختصر'), findsOneWidget);
+    expect(find.text('تدبّري الشخصي'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'تأمل تجريبي');
+    final noteField = find.byType(TextField).first;
+
+    expect(noteField, findsOneWidget);
+
+    await tester.enterText(noteField, 'تأمل تجريبي');
     await tester.tap(find.text('حفظ التدبر'));
     await tester.pumpAndSettle();
 
     expect(find.text('تأمل تجريبي'), findsOneWidget);
+    expect(find.text('حُفظ تدبّرك على جهازك'), findsOneWidget);
   });
 }
