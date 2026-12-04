@@ -140,5 +140,16 @@ void main() {
       find.text('صحيح · رواه مسلم'),
       findsOneWidget,
     );
+  });  testWidgets('شاشة الإعدادات تفتح وتعرض خيارات المظهر', (tester) async {
+    await openApp(tester);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('المظهر'), findsOneWidget);
+    expect(find.text('الوضع الليلي'), findsOneWidget);
+    expect(find.text('حجم خط القرآن'), findsOneWidget);
+    expect(find.text('التذكيرات'), findsOneWidget);
+    expect(find.text('الخصوصية والبيانات'), findsOneWidget);
   });
 }
