@@ -53,7 +53,13 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('سورة ${widget.surah.name}'),
+        title: Text(
+          'سورة ${widget.surah.name}',
+          style: const TextStyle(
+            fontFamily: 'Amiri',
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'حجم خط القراءة',
@@ -159,6 +165,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                 text:
                                     ' \u06DD${_arabicNumber(ayah.ayah)} ',
                                 style: TextStyle(
+                                  fontFamily: 'AmiriQuran',
                                   color: Theme.of(context)
                                       .colorScheme
                                       .primary,
@@ -172,8 +179,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                         textAlign: TextAlign.justify,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
+                          fontFamily: 'AmiriQuran',
                           fontSize: _fontSize,
-                          height: 2.15,
+                          height: 2.4,
                           color: Theme.of(context)
                               .textTheme
                               .bodyLarge
@@ -248,7 +256,9 @@ class _SurahHeader extends StatelessWidget {
               'سُورَةُ ${surah.name}',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontFamily: 'Amiri',
                     fontWeight: FontWeight.bold,
+                    height: 1.8,
                   ),
             ),
             const SizedBox(height: 6),
