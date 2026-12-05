@@ -28,7 +28,7 @@ dev_dependencies:
   fonts:
     - family: AmiriQuran
       fonts:
-        - asset: assets/fonts/AmiriQuran-Regular.ttf
+        - asset: assets/AmiriQuran-Regular.ttf
     - family: Amiri
       fonts:
-        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/Amiri-Regular.ttf
