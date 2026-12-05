@@ -18,7 +18,9 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter:
+  flutter_lints: ^3.0.2
+
+flutter:
   uses-material-design: true
 
   assets:
@@ -28,7 +30,8 @@ dev_dependencies:
   fonts:
     - family: AmiriQuran
       fonts:
-        - asset: assets/AmiriQuran-Regular.ttf
+        - asset: assets/fonts/AmiriQuran-Regular.ttf
+
     - family: Amiri
       fonts:
-        - asset: assets/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Regular.ttf
