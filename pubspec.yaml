@@ -20,9 +20,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
 
-flutter:
-  uses-material-design: true
+flutter: uses-material-design: true
 
-  assets:
-    - assets/quran/hafs/ayahs.json
-    - assets/quran/hafs/checksums.json
+assets: - assets/quran/hafs/ayahs.json - assets/quran/hafs/checksums.json
+
+fonts: - family: AmiriQuran fonts: - asset: assets/fonts/AmiriQuran-Regular.ttf - family: Amiri fonts: - asset: assets/fonts/Amiri-Regular.ttf
+
+
