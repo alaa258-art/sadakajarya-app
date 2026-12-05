@@ -29,6 +29,17 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
+      - name: Decode keystore
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/upload-keystore.jks
+
+      - name: Create key properties
+        run: |
+          printf '%s\n' \
+            "storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            "keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}" \
+            "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" \
+            "storeFile=upload-keystore.jks" > android/key.properties
+
       - name: Get dependencies
         run: flutter pub get
 
