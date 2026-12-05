@@ -263,9 +263,10 @@ class _SurahHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${_arabicNumber(surah.number)} · '
-              '${_arabicNumber(surah.ayahCount)} آية',
+              'سورة رقم ${_arabicNumber(surah.number)}، '
+              'وعدد آياتها ${_arabicNumber(surah.ayahCount)}',
               textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
             ),
           ],
         ),
