@@ -127,7 +127,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('سياسة الخصوصية · sadakajarya.github.io'),
+                      content: Text('سياسة الخصوصية · alaa258-art.github.io/sadakajarya-app/privacy.html'),
                     ),
                   );
                 },
@@ -139,7 +139,7 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('sadakajarya.app@gmail.com'),
+                      content: Text('alaa258@gmail.com'),
                     ),
                   );
                 },
