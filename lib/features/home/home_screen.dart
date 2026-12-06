@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/navigation.dart';
 import '../quran/quran_reader_screen.dart';
 import '../quran/surah_data.dart';
+import '../prayer/prayer_shortcut_card.dart';
 
 final tasbihProvider = StateProvider<int>((ref) => 0);
 
@@ -43,6 +44,8 @@ class HomeScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
       children: [
+          const PrayerShortcutCard(),
+          const SizedBox(height: 12),
         _WirdCard(
           surah: surah,
           hasHistory: lastSurah != null,
