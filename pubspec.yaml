@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/quran/hafs/ayahs.json
     - assets/quran/hafs/checksums.json
+    - assets/adhkar/hisn_almuslim.json
 
   fonts:
     - family: AmiriQuran

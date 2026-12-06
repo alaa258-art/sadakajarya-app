@@ -7,7 +7,7 @@ import '../../app/navigation.dart';
 import '../home/home_screen.dart';
 import '../quran/quran_screen.dart';
 import '../sadaqah/sadaqah_screen.dart';
-import '../sunnah/sunnah_screen.dart';
+import '../sunnah/sunnah_adhkar_screen.dart';
 import '../tadabbur/tadabbur_screen.dart';
 
 class HomeShell extends ConsumerWidget {
@@ -16,7 +16,7 @@ class HomeShell extends ConsumerWidget {
   static const _titles = [
     'صدقة جارية',
     'القرآن الكريم',
-    'ركن السنة',
+    'السنة والأذكار',
     'التدبر اليومي',
     'الصدقة الجارية',
   ];
@@ -24,7 +24,7 @@ class HomeShell extends ConsumerWidget {
   static const _pages = [
     HomeScreen(),
     QuranScreen(),
-    SunnahScreen(),
+    SunnahAdhkarScreen(),
     TadabburScreen(),
     SadaqahScreen(),
   ];
