@@ -13,8 +13,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    final isDark =
-        ref.watch(themeModeProvider) == ThemeMode.dark;
+    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 40),
@@ -34,9 +33,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               ListTile(
                 title: const Text('حجم خط القرآن'),
-                subtitle: Text(
-                  '${settings.quranFontSize.round()} نقطة',
-                ),
+                subtitle: Text('${settings.quranFontSize.round()} نقطة'),
                 trailing: SizedBox(
                   width: 160,
                   child: Slider(
@@ -66,24 +63,18 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.quranReminderEnabled,
                 onChanged: (value) {
                   notifier.toggleQuranReminder(value);
-                  if (value) {
-                    _pickTime(context, ref);
-                  }
+                  if (value) _pickTime(context, ref);
                 },
               ),
               SwitchListTile(
                 title: const Text('أذكار الصباح والمساء'),
-                subtitle: const Text(
-                  'تذكير في وقتين يومياً',
-                ),
+                subtitle: const Text('تذكير في وقتين يومياً'),
                 value: settings.adhkarReminderEnabled,
                 onChanged: notifier.toggleAdhkar,
               ),
               SwitchListTile(
                 title: const Text('الملخص الأسبوعي'),
-                subtitle: const Text(
-                  'ملخص تقدمك كل جمعة',
-                ),
+                subtitle: const Text('ملخص تقدمك كل جمعة'),
                 value: settings.weeklyDigestEnabled,
                 onChanged: notifier.toggleWeeklyDigest,
               ),
@@ -98,29 +89,13 @@ class SettingsScreen extends ConsumerWidget {
               const _InfoTile(
                 title: 'تخزين البيانات',
                 subtitle:
-                    'جميع بياناتك على جهازك وحده. '
-                    'لا إعلانات ولا بيع بيانات.',
-              ),
-              SwitchListTile(
-                title: const Text('المزامنة السحابية'),
-                subtitle: const Text(
-                  'معطّلة افتراضياً · تُفعَّل بموافقتك',
-                ),
-                value: settings.cloudSyncEnabled,
-                onChanged: (value) {
-                  if (value) {
-                    _confirmSync(context, ref);
-                  } else {
-                    notifier.toggleCloudSync(false);
-                  }
-                },
+                    'جميع بياناتك محفوظة على جهازك وحده. '
+                    'لا إعلانات ولا بيع بيانات ولا خوادم.',
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
                 title: const Text('حذف جميع البيانات'),
-                subtitle: const Text(
-                  'يحذف الأعمال والتدبرات والسجل',
-                ),
+                subtitle: const Text('يحذف الأعمال والتدبرات والسجل'),
                 onTap: () => _confirmWipe(context, ref),
               ),
             ],
@@ -134,30 +109,40 @@ class SettingsScreen extends ConsumerWidget {
               const _InfoTile(
                 title: 'مصادر النصوص',
                 subtitle:
-                    'نص المصحف · التفسير المختصر (السعدي) · '
-                    'الموسوعة الحديثية. '
-                    'كل مصدر وترخيصه مذكور في النسخة النهائية.',
-              ),
-              ListTile(
-                leading: const Icon(Icons.bug_report_outlined),
-                title: const Text('الإبلاغ عن خطأ في النص'),
-                subtitle: const Text(
-                  'نراجع كل بلاغ خلال ٤٨ ساعة',
-                ),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'شكراً، سيصل البلاغ لفريق المراجعة',
-                      ),
-                    ),
-                  );
-                },
+                    'نص القرآن الكريم: برواية حفص عن عاصم، '
+                    'وقد تم التحقق من سلامته آلياً.\n'
+                    'أحاديث السنة: موسوعة الحديث الشريف.\n'
+                    'خط المصحف: أميري قرآن، رخصة OFL المفتوحة.',
               ),
               const ListTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('الإصدار'),
-                subtitle: Text('صدقة جارية · نسخة ٠.٢.٠ · للاختبار فقط'),
+                subtitle: Text('صدقة جارية · نسخة ١٫٠٫٠'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.policy_outlined),
+                title: const Text('سياسة الخصوصية'),
+                subtitle: const Text('اقرأ سياسة خصوصية التطبيق'),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('سياسة الخصوصية · sadakajarya.github.io'),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: const Text('تواصل معنا'),
+                subtitle: const Text('sadakajarya.alaa258@gmail.com'),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('sadakajarya.app@gmail.com'),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -172,16 +157,12 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _pickTime(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _pickTime(BuildContext context, WidgetRef ref) async {
     final picked = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 5, minute: 30),
       helpText: 'وقت تذكير القرآن',
     );
-
     if (picked != null) {
       final hour = picked.hour.toString().padLeft(2, '0');
       final minute = picked.minute.toString().padLeft(2, '0');
@@ -191,40 +172,7 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _confirmSync(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تفعيل المزامنة'),
-        content: const Text(
-          'ستُرفع نسخة مشفّرة من بياناتك إلى الخادم. '
-          'يمكنك إيقافها في أي وقت وحذف البيانات من السحابة.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('تفعيل'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      ref.read(settingsProvider.notifier).toggleCloudSync(true);
-    }
-  }
-
-  Future<void> _confirmWipe(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _confirmWipe(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -254,9 +202,7 @@ class SettingsScreen extends ConsumerWidget {
       ref.read(tadabburProvider.notifier);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم حذف جميع البيانات'),
-          ),
+          const SnackBar(content: Text('تم حذف جميع البيانات')),
         );
       }
     }
@@ -265,7 +211,6 @@ class SettingsScreen extends ConsumerWidget {
 
 class _SectionLabel extends StatelessWidget {
   final String title;
-
   const _SectionLabel(this.title);
 
   @override
@@ -287,11 +232,7 @@ class _SectionLabel extends StatelessWidget {
 class _InfoTile extends StatelessWidget {
   final String title;
   final String subtitle;
-
-  const _InfoTile({
-    required this.title,
-    required this.subtitle,
-  });
+  const _InfoTile({required this.title, required this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -300,16 +241,11 @@ class _InfoTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  height: 1.7,
-                ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.7),
           ),
         ],
       ),
