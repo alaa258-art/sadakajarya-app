@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'quran_ayah.dart';
 import 'quran_repository.dart';
+import 'quran_audio_player.dart';
 import 'surah_data.dart';
 
 class QuranReaderScreen extends StatefulWidget {
@@ -155,6 +156,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                     ),
                     children: [
                       _SurahHeader(surah: widget.surah),
+                      const SizedBox(height: 12),
+                      QuranAudioPlayer(
+                        surahNumber: widget.surah.number,
+                      ),
                       const SizedBox(height: 18),
                       Text.rich(
                         TextSpan(
