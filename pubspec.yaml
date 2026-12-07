@@ -19,6 +19,7 @@ dependencies:
   flutter_compass: ^0.8.1
   just_audio: ^0.10.6
   http: ^1.6.0
+  html: ^0.15.7
 
 dev_dependencies:
   flutter_test:
