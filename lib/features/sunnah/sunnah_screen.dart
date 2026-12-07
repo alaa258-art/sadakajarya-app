@@ -235,19 +235,14 @@ class _SunnahScreenState extends State<SunnahScreen> {
                 onTap: () => _selectTab(0),
               ),
               _TabChip(
-                label: 'فاحص الحديث',
+                label: 'حفظ المتون',
                 selected: _selectedTab == 1,
                 onTap: () => _selectTab(1),
               ),
               _TabChip(
-                label: 'حفظ المتون',
+                label: 'احذر: مشتهر',
                 selected: _selectedTab == 2,
                 onTap: () => _selectTab(2),
-              ),
-              _TabChip(
-                label: 'احذر: مشتهر',
-                selected: _selectedTab == 3,
-                onTap: () => _selectTab(3),
               ),
             ],
           ),
@@ -257,12 +252,6 @@ class _SunnahScreenState extends State<SunnahScreen> {
             index: _selectedTab,
             children: [
               const _DailyHadithView(),
-              _CheckerView(
-                controller: _searchController,
-                result: _result,
-                onCheck: _checkHadith,
-                onExample: _fillAndCheck,
-              ),
               const _MemorisationView(),
               const _WarningsView(),
             ],
