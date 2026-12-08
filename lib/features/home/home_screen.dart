@@ -174,7 +174,7 @@ class _WirdCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         hasHistory
-                            ? 'آخر سورة فتحتها · موضعك في المصحف'
+                            ? 'آخر سورة قرأتها · موضع قراءتك'
                             : 'ابدأ وردك من سورة الفاتحة',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),

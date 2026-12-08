@@ -111,13 +111,13 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle:
                     'نص القرآن الكريم: برواية حفص عن عاصم، '
                     'وقد تم التحقق من سلامته آلياً.\n'
-                    'أحاديث السنة: موسوعة الحديث الشريف.\n'
-                    'خط المصحف: أميري قرآن، رخصة OFL المفتوحة.',
+                    'أحاديث السنة والبحث: الموسوعة الحديثية بموقع الدرر السنية.\n'
+                    'خط المصحف: أميري قرآن، رخصة OFL المفتوحة.\nالتلاوات الصوتية: mp3quran.net.\nالمواقيت: حساب فلكي تقريبي حسب المدينة أو الموقع.',
               ),
               const ListTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('الإصدار'),
-                subtitle: Text('صدقة جارية · نسخة ١٫٠٫٠'),
+                subtitle: Text('صدقة جارية · الإصدار ٣ · 1.0.0+3'),
               ),
               ListTile(
                 leading: const Icon(Icons.policy_outlined),
@@ -149,7 +149,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'صدقة جارية لنا ولوالدينا ولكل من أسهم فيه.',
+          'صدقة جارية لنا ولوالدينا ولكل من أسهم فيه.\nتطبيق مجاني بلا إعلانات ولا اشتراكات.',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
