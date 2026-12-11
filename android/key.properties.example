@@ -1,0 +1,5 @@
+# نموذج لملف التوقيع. انسخه إلى android/key.properties ولا ترفعه إلى المستودع.
+storePassword=كلمة_مرور_المخزن
+keyPassword=كلمة_مرور_المفتاح
+keyAlias=upload
+storeFile=upload-keystore.jks

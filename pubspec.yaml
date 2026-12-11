@@ -1,7 +1,7 @@
 name: sadakajarya
 description: صدقة جارية - حفظ القرآن وتدبره والصدقة الجارية
 publish_to: "none"
-version: 1.0.0+3
+version: 1.0.0+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -20,6 +20,7 @@ dependencies:
   just_audio: ^0.10.6
   http: ^1.6.0
   html: ^0.15.7
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

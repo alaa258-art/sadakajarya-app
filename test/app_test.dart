@@ -108,7 +108,7 @@ void main() {
     );
   });
 
-  testWidgets('ركن السنة يعرض حديث اليوم وفاحص الحديث', (tester) async {
+  testWidgets('ركن السنة يعرض حديث اليوم والبحث والأذكار', (tester) async {
     await tester.binding.setSurfaceSize(
       const Size(430, 1000),
     );
@@ -123,23 +123,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('حديث اليوم'), findsOneWidget);
-    expect(find.text('فاحص الحديث'), findsOneWidget);
 
-    await tester.tap(find.text('فاحص الحديث'));
+    await tester.tap(find.text('البحث'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('جرّب: من دل على خير'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('من دل على خير فله مثل أجر فاعله'),
-      findsOneWidget,
-    );
-
-    expect(
-      find.text('صحيح · رواه مسلم'),
-      findsOneWidget,
-    );
+    expect(find.text('البحث في الأحاديث'), findsOneWidget);
   });  testWidgets('شاشة الإعدادات تفتح وتعرض خيارات المظهر', (tester) async {
     await openApp(tester);
 

@@ -122,6 +122,10 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     state = state.copyWith(cloudSyncEnabled: enabled);
     _persist();
   }
+
+  void resetAll() {
+    state = const AppSettings();
+  }
 }
 
 final settingsProvider =

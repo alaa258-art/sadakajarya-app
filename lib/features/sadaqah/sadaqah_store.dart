@@ -142,6 +142,10 @@ class SadaqahNotifier extends StateNotifier<SadaqahState> {
     state = state.copyWith(dedicatee: name);
     _persist();
   }
+
+  void clearAll() {
+    state = SadaqahState.initial();
+  }
 }
 
 final sadaqahProvider =

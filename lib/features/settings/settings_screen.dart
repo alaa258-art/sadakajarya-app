@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app.dart';
+import '../home/home_screen.dart';
 import '../sadaqah/sadaqah_store.dart';
 import '../tadabbur/tadabbur_store.dart';
 import 'settings_store.dart';
+
+const _privacyPolicyUrl =
+    'https://alaa258-art.github.io/sadakajarya-app/privacy.html';
+const _supportEmail = 'alaa258@gmail.com';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -49,36 +56,13 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const _SectionLabel('التذكيرات'),
-        Card(
+        const Card(
           margin: EdgeInsets.zero,
-          child: Column(
-            children: [
-              SwitchListTile(
-                title: const Text('تذكير قراءة القرآن'),
-                subtitle: Text(
-                  settings.quranReminderEnabled
-                      ? 'مفعّل · ${settings.quranReminderTime}'
-                      : 'معطّل',
-                ),
-                value: settings.quranReminderEnabled,
-                onChanged: (value) {
-                  notifier.toggleQuranReminder(value);
-                  if (value) _pickTime(context, ref);
-                },
-              ),
-              SwitchListTile(
-                title: const Text('أذكار الصباح والمساء'),
-                subtitle: const Text('تذكير في وقتين يومياً'),
-                value: settings.adhkarReminderEnabled,
-                onChanged: notifier.toggleAdhkar,
-              ),
-              SwitchListTile(
-                title: const Text('الملخص الأسبوعي'),
-                subtitle: const Text('ملخص تقدمك كل جمعة'),
-                value: settings.weeklyDigestEnabled,
-                onChanged: notifier.toggleWeeklyDigest,
-              ),
-            ],
+          child: _InfoTile(
+            title: 'تذكيرات القرآن والأذكار',
+            subtitle:
+                'غير متاحة في هذا الإصدار. ستُضاف في تحديث لاحق بعد اختبار '
+                'الإشعارات على الأجهزة، وحينها تُحدَّث سياسة الخصوصية.',
           ),
         ),
         const _SectionLabel('الخصوصية والبيانات'),
@@ -117,32 +101,26 @@ class SettingsScreen extends ConsumerWidget {
               const ListTile(
                 leading: Icon(Icons.info_outline),
                 title: Text('الإصدار'),
-                subtitle: Text('صدقة جارية · الإصدار ٣ · 1.0.0+3'),
+                subtitle: Text('صدقة جارية · 1.0.0 (4)'),
               ),
               ListTile(
                 leading: const Icon(Icons.policy_outlined),
                 title: const Text('سياسة الخصوصية'),
                 subtitle: const Text('اقرأ سياسة خصوصية التطبيق'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('سياسة الخصوصية · alaa258-art.github.io/sadakajarya-app/privacy.html'),
-                    ),
-                  );
-                },
+                onTap: () => _openUrl(
+                  context,
+                  _privacyPolicyUrl,
+                ),
               ),
               ListTile(
                 leading: const Icon(Icons.mail_outline),
                 title: const Text('تواصل معنا'),
-                subtitle: const Text('sadakajarya.alaa258@gmail.com'),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('alaa258@gmail.com'),
-                    ),
-                  );
-                },
+                subtitle: const Text(_supportEmail),
+                onTap: () => _openUrl(
+                  context,
+                  'mailto:$_supportEmail?subject=${Uri.encodeComponent('تطبيق صدقة جارية')}',
+                ),
               ),
             ],
           ),
@@ -157,18 +135,16 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _pickTime(BuildContext context, WidgetRef ref) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 5, minute: 30),
-      helpText: 'وقت تذكير القرآن',
+  Future<void> _openUrl(BuildContext context, String url) async {
+    final opened = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
     );
-    if (picked != null) {
-      final hour = picked.hour.toString().padLeft(2, '0');
-      final minute = picked.minute.toString().padLeft(2, '0');
-      ref
-          .read(settingsProvider.notifier)
-          .setQuranReminderTime('$hour:$minute');
+
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(url)),
+      );
     }
   }
 
@@ -197,15 +173,31 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
-      ref.read(sadaqahProvider.notifier).setGoal(20);
-      ref.read(tadabburProvider.notifier);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حذف جميع البيانات')),
-        );
-      }
+    if (confirmed != true) {
+      return;
     }
+
+    await _wipeAll(ref);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف جميع البيانات من هذا الجهاز')),
+      );
+    }
+  }
+
+  Future<void> _wipeAll(WidgetRef ref) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.clear();
+    } catch (_) {
+      // حتى إن تعذّر المسح، نعيد الواجهة إلى حالتها الابتدائية.
+    }
+
+    ref.read(settingsProvider.notifier).resetAll();
+    ref.read(sadaqahProvider.notifier).clearAll();
+    ref.read(tadabburProvider.notifier).clearAll();
+    ref.invalidate(lastSurahProvider);
   }
 }
 

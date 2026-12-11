@@ -201,6 +201,10 @@ class TadabburNotifier extends StateNotifier<List<TadabburNote>> {
     state = state.where((note) => note.id != id).toList();
     _persist();
   }
+
+  void clearAll() {
+    state = const [];
+  }
 }
 
 final tadabburProvider =
