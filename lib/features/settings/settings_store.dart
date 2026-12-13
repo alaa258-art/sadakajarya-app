@@ -8,6 +8,8 @@ class AppSettings {
   final bool adhkarReminderEnabled;
   final bool weeklyDigestEnabled;
   final bool cloudSyncEnabled;
+  final String prayerCalcMethod;
+  final bool hanafiAsr;
 
   const AppSettings({
     this.quranFontSize = 25,
@@ -16,6 +18,8 @@ class AppSettings {
     this.adhkarReminderEnabled = false,
     this.weeklyDigestEnabled = false,
     this.cloudSyncEnabled = false,
+    this.prayerCalcMethod = 'mwl',
+    this.hanafiAsr = false,
   });
 
   AppSettings copyWith({
@@ -25,6 +29,8 @@ class AppSettings {
     bool? adhkarReminderEnabled,
     bool? weeklyDigestEnabled,
     bool? cloudSyncEnabled,
+    String? prayerCalcMethod,
+    bool? hanafiAsr,
   }) {
     return AppSettings(
       quranFontSize: quranFontSize ?? this.quranFontSize,
@@ -35,6 +41,8 @@ class AppSettings {
           adhkarReminderEnabled ?? this.adhkarReminderEnabled,
       weeklyDigestEnabled: weeklyDigestEnabled ?? this.weeklyDigestEnabled,
       cloudSyncEnabled: cloudSyncEnabled ?? this.cloudSyncEnabled,
+      prayerCalcMethod: prayerCalcMethod ?? this.prayerCalcMethod,
+      hanafiAsr: hanafiAsr ?? this.hanafiAsr,
     );
   }
 }
@@ -50,6 +58,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
   static const _adhkarKey = 'adhkar_reminder_enabled';
   static const _weeklyKey = 'weekly_digest_enabled';
   static const _cloudKey = 'cloud_sync_enabled';
+  static const _prayerMethodKey = 'prayer_calc_method';
+  static const _hanafiAsrKey = 'prayer_hanafi_asr';
 
   Future<void> _load() async {
     try {
@@ -68,6 +78,9 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
             preferences.getBool(_weeklyKey) ?? false,
         cloudSyncEnabled:
             preferences.getBool(_cloudKey) ?? false,
+        prayerCalcMethod:
+            preferences.getString(_prayerMethodKey) ?? 'mwl',
+        hanafiAsr: preferences.getBool(_hanafiAsrKey) ?? false,
       );
     } catch (_) {
       // نبقى على القيم الافتراضية
@@ -87,6 +100,8 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
         preferences.setBool(_adhkarKey, state.adhkarReminderEnabled),
         preferences.setBool(_weeklyKey, state.weeklyDigestEnabled),
         preferences.setBool(_cloudKey, state.cloudSyncEnabled),
+        preferences.setString(_prayerMethodKey, state.prayerCalcMethod),
+        preferences.setBool(_hanafiAsrKey, state.hanafiAsr),
       ]);
     } catch (_) {
       // تجاهل أخطاء الحفظ
@@ -120,6 +135,16 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
 
   void toggleCloudSync(bool enabled) {
     state = state.copyWith(cloudSyncEnabled: enabled);
+    _persist();
+  }
+
+  void setPrayerCalcMethod(String id) {
+    state = state.copyWith(prayerCalcMethod: id);
+    _persist();
+  }
+
+  void setHanafiAsr(bool enabled) {
+    state = state.copyWith(hanafiAsr: enabled);
     _persist();
   }
 

@@ -163,6 +163,13 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     }
   }
 
+  void _retry() {
+    setState(() {
+      _message = null;
+      _future = _loadReciters();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<QuranReciter>>(
@@ -191,9 +198,23 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(
-                'تعذر تحميل أصوات القرّاء. تأكد من اتصال الإنترنت.',
-                style: Theme.of(context).textTheme.bodyMedium,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'تعذر تحميل أصوات القرّاء. تأكد من اتصال الإنترنت.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: _retry,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('إعادة المحاولة'),
+                    ),
+                  ),
+                ],
               ),
             ),
           );

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app.dart';
 import '../home/home_screen.dart';
+import '../prayer/prayer_methods.dart';
 import '../sadaqah/sadaqah_store.dart';
 import '../tadabbur/tadabbur_store.dart';
 import 'settings_store.dart';
@@ -22,9 +24,11 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 40),
-      children: [
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 40),
+        children: [
         const _SectionLabel('المظهر'),
         Card(
           margin: EdgeInsets.zero,
@@ -51,6 +55,39 @@ class SettingsScreen extends ConsumerWidget {
                     onChanged: notifier.setFontSize,
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+        const _SectionLabel('المواقيت والقبلة'),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.calculate_outlined),
+                title: const Text('طريقة حساب المواقيت'),
+                subtitle: Text(
+                  prayerMethodById(settings.prayerCalcMethod).label,
+                ),
+                trailing: const Icon(Icons.arrow_drop_down),
+                onTap: () => _selectPrayerMethod(context, ref),
+              ),
+              SwitchListTile(
+                title: const Text('وقت العصر حسب المذهب الحنفي'),
+                subtitle: const Text(
+                  'يؤخّر العصر إلى أن يصير ظل الشيء مثليه. '
+                  'اتركه مغلقًا إن كنت تتبع الجمهور (ظل المثل).',
+                ),
+                value: settings.hanafiAsr,
+                onChanged: (value) =>
+                    ref.read(settingsProvider.notifier).setHanafiAsr(value),
+              ),
+              const _InfoTile(
+                title: 'تنبيه',
+                subtitle:
+                    'المواقيت حساب فلكي تقريبي، وقد تختلف دقيقة أو دقيقتين '
+                    'عن تقويم مسجدك. اعتمد تقويم جهتك عند الإمكان.',
               ),
             ],
           ),
@@ -98,11 +135,7 @@ class SettingsScreen extends ConsumerWidget {
                     'أحاديث السنة والبحث: الموسوعة الحديثية بموقع الدرر السنية.\n'
                     'خط المصحف: أميري قرآن، رخصة OFL المفتوحة.\nالتلاوات الصوتية: mp3quran.net.\nالمواقيت: حساب فلكي تقريبي حسب المدينة أو الموقع.',
               ),
-              const ListTile(
-                leading: Icon(Icons.info_outline),
-                title: Text('الإصدار'),
-                subtitle: Text('صدقة جارية · 1.0.0 (4)'),
-              ),
+              const _VersionTile(),
               ListTile(
                 leading: const Icon(Icons.policy_outlined),
                 title: const Text('سياسة الخصوصية'),
@@ -131,7 +164,71 @@ class SettingsScreen extends ConsumerWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _selectPrayerMethod(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(settingsProvider).prayerCalcMethod;
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height * 0.7,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'طريقة حساب المواقيت',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: kPrayerMethodOptions.length,
+                    itemBuilder: (context, index) {
+                      final option = kPrayerMethodOptions[index];
+
+                      return ListTile(
+                        leading: Icon(
+                          option.id == current
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          color: option.id == current
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                        title: Text(option.label),
+                        subtitle: Text(option.hint),
+                        onTap: () => Navigator.pop(context, option.id),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (selected == null || !context.mounted) {
+      return;
+    }
+
+    ref.read(settingsProvider.notifier).setPrayerCalcMethod(selected);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم تحديث طريقة حساب المواقيت')),
     );
   }
 
@@ -198,6 +295,45 @@ class SettingsScreen extends ConsumerWidget {
     ref.read(sadaqahProvider.notifier).clearAll();
     ref.read(tadabburProvider.notifier).clearAll();
     ref.invalidate(lastSurahProvider);
+  }
+}
+
+class _VersionTile extends StatefulWidget {
+  const _VersionTile();
+
+  @override
+  State<_VersionTile> createState() => _VersionTileState();
+}
+
+class _VersionTileState extends State<_VersionTile> {
+  late final Future<PackageInfo?> _info = _load();
+
+  Future<PackageInfo?> _load() async {
+    try {
+      return await PackageInfo.fromPlatform();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo?>(
+      future: _info,
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+
+        final label = info == null
+            ? 'صدقة جارية'
+            : 'صدقة جارية · ${info.version} (${info.buildNumber})';
+
+        return ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: const Text('الإصدار'),
+          subtitle: Text(label),
+        );
+      },
+    );
   }
 }
 

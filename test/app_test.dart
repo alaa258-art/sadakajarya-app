@@ -1,9 +1,12 @@
+import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sadakajarya/app/app.dart';
+import 'package:sadakajarya/features/prayer/prayer_methods.dart';
+import 'package:sadakajarya/features/prayer/prayer_page.dart';
 
 void main() {
   setUp(() {
@@ -129,6 +132,12 @@ void main() {
 
     expect(find.text('البحث في الأحاديث'), findsOneWidget);
   });  testWidgets('شاشة الإعدادات تفتح وتعرض خيارات المظهر', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1800));
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
     await openApp(tester);
 
     await tester.tap(find.byIcon(Icons.settings_outlined));
@@ -139,5 +148,63 @@ void main() {
     expect(find.text('حجم خط القرآن'), findsOneWidget);
     expect(find.text('التذكيرات'), findsOneWidget);
     expect(find.text('الخصوصية والبيانات'), findsOneWidget);
+  });
+
+  testWidgets('الإعدادات تعرض طريقة حساب المواقيت وتتيح تغييرها', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1800));
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    await openApp(tester);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('طريقة حساب المواقيت'), findsOneWidget);
+    expect(find.text('رابطة العالم الإسلامي'), findsOneWidget);
+
+    await tester.tap(find.text('طريقة حساب المواقيت'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('أم القرى — مكة المكرمة'), findsOneWidget);
+
+    await tester.tap(find.text('أم القرى — مكة المكرمة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تم تحديث طريقة حساب المواقيت'), findsOneWidget);
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('أم القرى — مكة المكرمة'), findsOneWidget);
+  });
+
+  testWidgets('شاشة المواقيت تعرض الصلاة القادمة والوقت المتبقي', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+
+    addTearDown(() async {
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: PrayerPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('اتجاه القبلة'), findsOneWidget);
+    expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
+    expect(find.textContaining('طريقة الحساب'), findsWidgets);
+    expect(find.text('القادمة'), findsOneWidget);
+  });
+
+  test('طرق حساب المواقيت: القيم المعروفة والافتراضي', () {
+    expect(prayerMethodById('umm_al_qura').label, contains('أم القرى'));
+    expect(prayerMethodById('mwl').method, CalculationMethod.muslim_world_league);
+    expect(prayerMethodById(null).method, CalculationMethod.muslim_world_league);
+    expect(prayerMethodById('غير معروف').id, 'mwl');
+
+    final ids = kPrayerMethodOptions.map((option) => option.id).toSet();
+    expect(ids.length, kPrayerMethodOptions.length);
   });
 }

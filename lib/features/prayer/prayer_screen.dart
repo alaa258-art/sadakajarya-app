@@ -1,32 +1,48 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../settings/settings_store.dart';
 import 'cities.dart';
+import 'prayer_methods.dart';
 
-class PrayerScreen extends StatefulWidget {
+class PrayerScreen extends ConsumerStatefulWidget {
   const PrayerScreen({super.key});
 
   @override
-  State<PrayerScreen> createState() => _PrayerScreenState();
+  ConsumerState<PrayerScreen> createState() => _PrayerScreenState();
 }
 
-class _PrayerScreenState extends State<PrayerScreen> {
+class _PrayerScreenState extends ConsumerState<PrayerScreen> {
   double _latitude = 25.2048;
   double _longitude = 55.2708;
   String _locationName = 'دبي، الإمارات';
 
   bool _loadingLocation = false;
   String? _locationMessage;
+  Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
     _restoreLocation();
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
   }
 
   Future<void> _restoreLocation() async {
@@ -59,15 +75,91 @@ class _PrayerScreenState extends State<PrayerScreen> {
     await preferences.setString('prayer_location_name', name);
   }
 
-  PrayerTimes get _prayerTimes {
-    final coordinates = Coordinates(_latitude, _longitude);
-
+  CalculationParameters _parametersFor(AppSettings settings) {
     final parameters =
-        CalculationMethod.muslim_world_league.getParameters();
+        prayerMethodById(settings.prayerCalcMethod).method.getParameters();
 
-    parameters.madhab = Madhab.shafi;
+    parameters.madhab = settings.hanafiAsr ? Madhab.hanafi : Madhab.shafi;
 
-    return PrayerTimes.today(coordinates, parameters);
+    return parameters;
+  }
+
+  PrayerTimes _timesFor(CalculationParameters parameters) {
+    return PrayerTimes.today(
+      Coordinates(_latitude, _longitude),
+      parameters,
+    );
+  }
+
+  _NextPrayer _nextPrayerFrom(
+    PrayerTimes times,
+    CalculationParameters parameters,
+  ) {
+    final now = DateTime.now();
+
+    final candidates = <_NextPrayer>[
+      _NextPrayer(name: 'الفجر', time: times.fajr),
+      _NextPrayer(name: 'الظهر', time: times.dhuhr),
+      _NextPrayer(name: 'العصر', time: times.asr),
+      _NextPrayer(name: 'المغرب', time: times.maghrib),
+      _NextPrayer(name: 'العشاء', time: times.isha),
+    ];
+
+    for (final candidate in candidates) {
+      if (candidate.time.isAfter(now)) {
+        return candidate;
+      }
+    }
+
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+
+    final fajr = PrayerTimes(
+      Coordinates(_latitude, _longitude),
+      DateComponents.from(tomorrow),
+      parameters,
+    ).fajr;
+
+    return _NextPrayer(name: 'الفجر', time: fajr);
+  }
+
+  String _remainingText(Duration remaining) {
+    if (remaining.isNegative) {
+      return 'حان وقتها';
+    }
+
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes.remainder(60);
+
+    if (hours == 0 && minutes == 0) {
+      return 'بعد أقل من دقيقة';
+    }
+
+    if (hours == 0) {
+      return 'بعد ${_unit(minutes, 'دقيقة', 'دقيقتين', 'دقائق')}';
+    }
+
+    if (minutes == 0) {
+      return 'بعد ${_unit(hours, 'ساعة', 'ساعتين', 'ساعات')}';
+    }
+
+    return 'بعد ${_unit(hours, 'ساعة', 'ساعتين', 'ساعات')} '
+        'و${_unit(minutes, 'دقيقة', 'دقيقتين', 'دقائق')}';
+  }
+
+  String _unit(int value, String singular, String dual, String plural) {
+    if (value == 1) {
+      return singular;
+    }
+
+    if (value == 2) {
+      return dual;
+    }
+
+    if (value >= 3 && value <= 10) {
+      return '$value $plural';
+    }
+
+    return '$value $singular';
   }
 
   double get _qiblaDirection {
@@ -145,7 +237,12 @@ class _PrayerScreenState extends State<PrayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final times = _prayerTimes;
+    final settings = ref.watch(settingsProvider);
+    final method = prayerMethodById(settings.prayerCalcMethod);
+    final parameters = _parametersFor(settings);
+    final times = _timesFor(parameters);
+    final next = _nextPrayerFrom(times, parameters);
+    final remaining = next.time.difference(DateTime.now());
 
     final prayers = <_PrayerItem>[
       _PrayerItem(
@@ -203,6 +300,42 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 const Text(
                   'مواقيت الصلاة واتجاه القبلة لهذا اليوم',
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'طريقة الحساب: ${method.label}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.access_time_filled,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'الصلاة القادمة: ${next.name} '
+                          '${_formatTime(next.time)} — '
+                          '${_remainingText(remaining)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
@@ -254,11 +387,42 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   index < prayers.length;
                   index++) ...[
                 ListTile(
+                  tileColor: prayers[index].time.isAtSameMomentAs(next.time)
+                      ? Theme.of(context)
+                          .colorScheme
+                          .secondaryContainer
+                          .withValues(alpha: 0.5)
+                      : null,
                   leading: Icon(
                     prayers[index].icon,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                  title: Text(prayers[index].name),
+                  title: Row(
+                    children: [
+                      Text(prayers[index].name),
+                      if (prayers[index].time.isAtSameMomentAs(next.time)) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'القادمة',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color:
+                                  Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                   trailing: Text(
                     _formatTime(prayers[index].time),
                     style: const TextStyle(
@@ -277,8 +441,10 @@ class _PrayerScreenState extends State<PrayerScreen> {
         _QiblaCard(direction: _qiblaDirection),
         const SizedBox(height: 14),
         Text(
-          'المواقيت محسوبة فلكياً، وقد تختلف دقائق قليلة '
-          'عن تقويم المسجد أو الجهة الرسمية في مدينتك.',
+          'طريقة الحساب: ${method.label} (${method.hint}).\n'
+          'المواقيت حساب فلكي تقريبي، وقد تختلف دقيقة أو دقيقتين '
+          'عن تقويم المسجد أو الجهة الرسمية في مدينتك؛ '
+          'ويمكنك تغيير طريقة الحساب من الإعدادات.',
           textAlign: TextAlign.center,
           style: Theme.of(context)
               .textTheme
@@ -377,6 +543,16 @@ class _PrayerItem {
     required this.name,
     required this.time,
     required this.icon,
+  });
+}
+
+class _NextPrayer {
+  final String name;
+  final DateTime time;
+
+  const _NextPrayer({
+    required this.name,
+    required this.time,
   });
 }
 
