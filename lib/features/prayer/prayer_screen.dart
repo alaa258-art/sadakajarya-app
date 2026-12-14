@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:adhan/adhan.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -563,6 +564,28 @@ class _QiblaCard extends StatelessWidget {
     required this.direction,
   });
 
+  Widget _compassFallback(BuildContext context) {
+    return Column(
+      children: [
+        Icon(
+          Icons.explore_outlined,
+          size: 76,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'البوصلة غير متاحة في المتصفح أو '
+          'على هذا الجهاز؛ استخدم الدرجة الموضحة أعلاه.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(height: 1.6),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -584,58 +607,41 @@ class _QiblaCard extends StatelessWidget {
               '${direction.toStringAsFixed(1)} درجة من الشمال',
             ),
             const SizedBox(height: 18),
-            StreamBuilder<CompassEvent>(
-              stream: FlutterCompass.events,
-              builder: (context, snapshot) {
-                final heading = snapshot.data?.heading;
+            if (kIsWeb)
+              _compassFallback(context)
+            else
+              StreamBuilder<CompassEvent>(
+                stream: FlutterCompass.events,
+                builder: (context, snapshot) {
+                  final heading = snapshot.data?.heading;
 
-                if (heading == null) {
+                  if (heading == null) {
+                    return _compassFallback(context);
+                  }
+
+                  final angle =
+                      (direction - heading) * math.pi / 180;
+
                   return Column(
                     children: [
-                      Icon(
-                        Icons.explore_outlined,
-                        size: 76,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary,
+                      Transform.rotate(
+                        angle: angle,
+                        child: Icon(
+                          Icons.navigation,
+                          size: 96,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary,
+                        ),
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        'البوصلة غير متاحة في المتصفح أو '
-                        'على هذا الجهاز؛ استخدم الدرجة الموضحة أعلاه.',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(height: 1.6),
+                      const Text(
+                        'حرّك الجهاز حتى يشير السهم إلى أعلى',
                       ),
                     ],
                   );
-                }
-
-                final angle =
-                    (direction - heading) * math.pi / 180;
-
-                return Column(
-                  children: [
-                    Transform.rotate(
-                      angle: angle,
-                      child: Icon(
-                        Icons.navigation,
-                        size: 96,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'حرّك الجهاز حتى يشير السهم إلى أعلى',
-                    ),
-                  ],
-                );
-              },
-            ),
+                },
+              ),
           ],
         ),
       ),
