@@ -195,7 +195,8 @@ void main() {
     expect(find.text('اتجاه القبلة'), findsOneWidget);
     expect(find.textContaining('الصلاة القادمة'), findsOneWidget);
     expect(find.textContaining('طريقة الحساب'), findsWidgets);
-    expect(find.text('القادمة'), findsOneWidget);
+    // قد يظهر لقب «القادمة» أكثر من مرة (البطاقة + صف الصلاة التالية)
+    expect(find.text('القادمة'), findsWidgets);
   });
 
   test('طرق حساب المواقيت: القيم المعروفة والافتراضي', () {
