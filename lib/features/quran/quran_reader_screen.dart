@@ -26,6 +26,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
   double _fontSize = 25;
   bool _showControls = false;
+  int? _currentAyah;
 
   @override
   void initState() {
@@ -159,23 +160,50 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                       const SizedBox(height: 12),
                       QuranAudioPlayer(
                         surahNumber: widget.surah.number,
+                        ayahCount: widget.surah.ayahCount,
+                        onAyahChanged: (ayah) {
+                          setState(() {
+                            _currentAyah = ayah;
+                          });
+                        },
                       ),
                       const SizedBox(height: 18),
                       Text.rich(
                         TextSpan(
                           children: [
                             for (final ayah in ayahs) ...[
-                              TextSpan(text: ayah.text),
                               TextSpan(
-                                text:
-                                    ' \u06DD${_arabicNumber(ayah.ayah)} ',
-                                style: TextStyle(
-                                  fontFamily: 'AmiriQuran',
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: _fontSize * 0.78,
+                                text: ayah.text,
+                                style: _currentAyah == ayah.ayah
+                                    ? TextStyle(
+                                        backgroundColor: const Color(0xFF2F6B58)
+                                            .withValues(alpha: 0.14),
+                                      )
+                                    : null,
+                              ),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: _currentAyah == ayah.ayah
+                                        ? const Color(0xFF2F6B58)
+                                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Text(
+                                    '\u06DD${_arabicNumber(ayah.ayah)}',
+                                    style: TextStyle(
+                                      fontFamily: 'AmiriQuran',
+                                      color: _currentAyah == ayah.ayah
+                                          ? Colors.white
+                                          : Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: _fontSize * 0.72,
+                                      height: 1.6,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

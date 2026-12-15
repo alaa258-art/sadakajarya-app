@@ -6,15 +6,21 @@ import 'package:just_audio/just_audio.dart';
 
 class QuranAudioPlayer extends StatefulWidget {
   final int surahNumber;
+  final int ayahCount;
+  final ValueChanged<int?>? onAyahChanged;
 
   const QuranAudioPlayer({
     super.key,
     required this.surahNumber,
+    required this.ayahCount,
+    this.onAyahChanged,
   });
 
   @override
   State<QuranAudioPlayer> createState() => _QuranAudioPlayerState();
 }
+
+enum _PlayMode { surah, ayahByAyah }
 
 class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   final AudioPlayer _player = AudioPlayer();
@@ -23,19 +29,38 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
   List<QuranReciter> _reciters = const [];
   QuranReciter? _selected;
+  _AyahReciter _ayahReciter = _ayahReciters.first;
+  _PlayMode _mode = _PlayMode.surah;
   bool _loadingAudio = false;
   String? _message;
+  int? _currentAyah;
+  bool _stopping = false;
+  bool _suppressComplete = false;
 
   @override
   void initState() {
     super.initState();
     _future = _loadReciters();
+    _player.playerStateStream.listen((state) {
+      if (!mounted || _stopping || _suppressComplete) return;
+      if (_mode == _PlayMode.ayahByAyah &&
+          state.processingState == ProcessingState.completed) {
+        _playNextAyah();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _stopping = true;
     _player.dispose();
     super.dispose();
+  }
+
+  void _setCurrentAyah(int? ayah) {
+    _currentAyah = ayah;
+    widget.onAyahChanged?.call(ayah);
+    if (mounted) setState(() {});
   }
 
   Future<List<QuranReciter>> _loadReciters() async {
@@ -46,7 +71,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     final response = await http.get(uri);
 
     if (response.statusCode != 200) {
-      throw Exception('تعذر تحميل قائمة القرّاء');
+      throw Exception('تعذّر تحميل قائمة القرّاء');
     }
 
     final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -78,11 +103,11 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
   QuranReciter _pickPreferredReciter(List<QuranReciter> reciters) {
     final preferredNames = [
-      'مشاري',
       'العفاسي',
-      'عبد الباسط',
       'المنشاوي',
+      'عبد الباسط',
       'الحصري',
+      'السديس',
     ];
 
     for (final preferred in preferredNames) {
@@ -99,6 +124,11 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   }
 
   Future<void> _playSelected() async {
+    if (_mode == _PlayMode.ayahByAyah) {
+      await _playAyah(_currentAyah ?? 1);
+      return;
+    }
+
     final selected = _selected;
 
     if (selected == null) {
@@ -109,7 +139,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
     if (url == null) {
       setState(() {
-        _message = 'هذا القارئ لا يتوفر لديه تسجيل لهذه السورة';
+        _message = 'هذا القارئ لا يملك تلاوة لهذه السورة';
       });
       return;
     }
@@ -128,7 +158,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
       }
 
       setState(() {
-        _message = 'تعذر تشغيل التلاوة، تحقق من اتصال الإنترنت';
+        _message = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت.';
       });
     } finally {
       if (mounted) {
@@ -137,6 +167,47 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
         });
       }
     }
+  }
+
+  Future<void> _playAyah(int ayah) async {
+    if (ayah < 1 || ayah > widget.ayahCount) return;
+    final url = _ayahReciter.urlFor(widget.surahNumber, ayah);
+    setState(() {
+      _loadingAudio = true;
+      _message = null;
+      _suppressComplete = false;
+    });
+    _setCurrentAyah(ayah);
+    try {
+      await _player.setUrl(url);
+      await _player.play();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _message = 'تعذّر تشغيل الآية. تأكد من اتصال الإنترنت ثم أعد المحاولة.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingAudio = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _playNextAyah() async {
+    final next = (_currentAyah ?? 0) + 1;
+    if (next > widget.ayahCount) {
+      _setCurrentAyah(null);
+      return;
+    }
+    await _playAyah(next);
+  }
+
+  Future<void> _playPrevAyah() async {
+    final prev = (_currentAyah ?? 2) - 1;
+    if (prev < 1) return;
+    await _playAyah(prev);
   }
 
   Future<void> _togglePlayback() async {
@@ -156,7 +227,10 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   }
 
   Future<void> _stop() async {
+    _suppressComplete = true;
     await _player.stop();
+    _setCurrentAyah(null);
+    _suppressComplete = false;
 
     if (mounted) {
       setState(() {});
@@ -164,6 +238,10 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   }
 
   void _retry() {
+    if (_mode == _PlayMode.ayahByAyah) {
+      _playAyah(_currentAyah ?? 1);
+      return;
+    }
     setState(() {
       _message = null;
       _future = _loadReciters();
@@ -175,7 +253,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     return FutureBuilder<List<QuranReciter>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (snapshot.connectionState != ConnectionState.done && _mode == _PlayMode.surah && _reciters.isEmpty) {
           return const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
@@ -187,14 +265,15 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   SizedBox(width: 12),
-                  Expanded(child: Text('جاري تحميل قائمة القرّاء...')),
+                  Expanded(child: Text('جاري تحميل أسماء القرّاء...')),
                 ],
               ),
             ),
           );
         }
 
-        if (snapshot.hasError || _reciters.isEmpty) {
+        final surahLoadFailed = snapshot.hasError && _reciters.isEmpty && _mode == _PlayMode.surah;
+        if (surahLoadFailed) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -202,7 +281,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'تعذر تحميل أصوات القرّاء. تأكد من اتصال الإنترنت.',
+                    'تعذّر تحميل أسماء القرّاء. تحقق من اتصال الإنترنت.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 10),
@@ -236,7 +315,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'استماع للسورة',
+                        'تلاوة السورة',
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium
@@ -245,33 +324,90 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<QuranReciter>(
-                  value: _selected,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'اختر القارئ',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (final reciter in _reciters)
-                      DropdownMenuItem(
-                        value: reciter,
-                        child: Text(
-                          reciter.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                const SizedBox(height: 10),
+                SegmentedButton<_PlayMode>(
+                  segments: const [
+                    ButtonSegment(value: _PlayMode.surah, label: Text('السورة كاملة')),
+                    ButtonSegment(value: _PlayMode.ayahByAyah, label: Text('آية بآية (تمييز)')),
                   ],
-                  onChanged: (reciter) async {
+                  selected: {_mode},
+                  onSelectionChanged: (v) async {
+                    _suppressComplete = true;
                     await _player.stop();
-
+                    _suppressComplete = false;
+                    _setCurrentAyah(null);
                     setState(() {
-                      _selected = reciter;
+                      _mode = v.first;
                       _message = null;
                     });
                   },
                 ),
+                const SizedBox(height: 12),
+                if (_mode == _PlayMode.surah) ...[
+                  if (_reciters.isNotEmpty)
+                    DropdownButtonFormField<QuranReciter>(
+                      value: _selected,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'اختر القارئ',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final reciter in _reciters)
+                          DropdownMenuItem(
+                            value: reciter,
+                            child: Text(
+                              reciter.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (reciter) async {
+                        await _player.stop();
+
+                        setState(() {
+                          _selected = reciter;
+                          _message = null;
+                        });
+                      },
+                    )
+                  else
+                    const Text('سيتم تحميل قائمة القرّاء عند الاتصال بالإنترنت.'),
+                ] else ...[
+                  DropdownButtonFormField<_AyahReciter>(
+                    value: _ayahReciter,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'اختر القارئ (آية بآية)',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final r in _ayahReciters)
+                        DropdownMenuItem(
+                          value: r,
+                          child: Text(r.name, overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (r) async {
+                      if (r == null) return;
+                      _suppressComplete = true;
+                      await _player.stop();
+                      _suppressComplete = false;
+                      _setCurrentAyah(null);
+                      setState(() {
+                        _ayahReciter = r;
+                        _message = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _currentAyah == null
+                        ? 'اضغط تشغيل لبدء التلاوة آية بآية مع تمييز الآية الحالية.'
+                        : 'الآية الحالية: ${_arabicNumber(_currentAyah!)} من ${_arabicNumber(widget.ayahCount)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 StreamBuilder<PlayerState>(
                   stream: _player.playerStateStream,
@@ -280,6 +416,12 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
                     return Row(
                       children: [
+                        if (_mode == _PlayMode.ayahByAyah)
+                          IconButton(
+                            tooltip: 'الآية السابقة',
+                            onPressed: _loadingAudio ? null : _playPrevAyah,
+                            icon: const Icon(Icons.skip_next),
+                          ),
                         Expanded(
                           child: FilledButton.icon(
                             onPressed:
@@ -300,7 +442,13 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                             label: Text(playing ? 'إيقاف مؤقت' : 'تشغيل'),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        if (_mode == _PlayMode.ayahByAyah)
+                          IconButton(
+                            tooltip: 'الآية التالية',
+                            onPressed: _loadingAudio ? null : _playNextAyah,
+                            icon: const Icon(Icons.skip_previous),
+                          ),
+                        const SizedBox(width: 4),
                         OutlinedButton.icon(
                           onPressed: _stop,
                           icon: const Icon(Icons.stop),
@@ -310,38 +458,55 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                     );
                   },
                 ),
-                StreamBuilder<Duration>(
-                  stream: _player.positionStream,
-                  builder: (context, snapshot) {
-                    final position = snapshot.data ?? Duration.zero;
-                    final duration = _player.duration ?? Duration.zero;
+                if (_mode == _PlayMode.surah)
+                  StreamBuilder<Duration>(
+                    stream: _player.positionStream,
+                    builder: (context, snapshot) {
+                      final position = snapshot.data ?? Duration.zero;
+                      final duration = _player.duration ?? Duration.zero;
 
-                    final progress = duration.inMilliseconds == 0
-                        ? 0.0
-                        : position.inMilliseconds /
-                            duration.inMilliseconds;
+                      final progress = duration.inMilliseconds == 0
+                          ? 0.0
+                          : position.inMilliseconds /
+                              duration.inMilliseconds;
 
-                    return Column(
-                      children: [
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: progress.clamp(0.0, 1.0),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${_formatDuration(position)} / ${_formatDuration(duration)}',
-                          textDirection: TextDirection.ltr,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                      return Column(
+                        children: [
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: progress.clamp(0.0, 1.0),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${_formatDuration(position)} / ${_formatDuration(duration)}',
+                            textDirection: TextDirection.ltr,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      );
+                    },
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: LinearProgressIndicator(
+                      value: _currentAyah == null ? 0 : _currentAyah! / widget.ayahCount,
+                    ),
+                  ),
                 if (_message != null) ...[
                   const SizedBox(height: 8),
                   Text(
                     _message!,
                     style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: _loadingAudio ? null : _retry,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('إعادة المحاولة'),
+                    ),
                   ),
                 ],
               ],
@@ -358,7 +523,33 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
     return '$minutes:$seconds';
   }
+
+  String _arabicNumber(int number) {
+    const digits = '٠١٢٣٤٥٦٧٨٩';
+    return number.toString().split('').map((c) => digits[int.parse(c)]).join();
+  }
 }
+
+class _AyahReciter {
+  final String name;
+  final String folder; // everyayah.com folder
+
+  const _AyahReciter({required this.name, required this.folder});
+
+  String urlFor(int surah, int ayah) {
+    final s = surah.toString().padLeft(3, '0');
+    final a = ayah.toString().padLeft(3, '0');
+    return 'https://everyayah.com/data/$folder/$s$a.mp3';
+  }
+}
+
+const _ayahReciters = <_AyahReciter>[
+  _AyahReciter(name: 'مشاري العفاسي', folder: 'Alafasy_128kbps'),
+  _AyahReciter(name: 'عبد الباسط (مرتل)', folder: 'Abdul_Basit_Murattal_192kbps'),
+  _AyahReciter(name: 'محمود خليل الحصري', folder: 'Husary_128kbps'),
+  _AyahReciter(name: 'محمد صديق المنشاوي', folder: 'Minshawy_Murattal_128kbps'),
+  _AyahReciter(name: 'ماهر المعيقلي', folder: 'MaherAlMuaiqly128kbps'),
+];
 
 class QuranReciter {
   final int id;
