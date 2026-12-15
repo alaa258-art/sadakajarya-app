@@ -189,7 +189,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                           curve: Curves.easeInOut,
                           decoration: BoxDecoration(
                             color: _currentAyah == ayah.ayah
-                                ? const Color(0xFFE6F2EC)
+                                ? (Theme.of(context).brightness == Brightness.dark
+                                    ? const Color(0xFF2F6B58).withValues(alpha: 0.35)
+                                    : const Color(0xFFE6F2EC))
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                           ),

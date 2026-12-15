@@ -36,16 +36,20 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   int? _currentAyah;
   bool _stopping = false;
   bool _suppressComplete = false;
+  bool _advancing = false;
 
   @override
   void initState() {
     super.initState();
     _future = _loadReciters();
     _player.playerStateStream.listen((state) {
-      if (!mounted || _stopping || _suppressComplete) return;
+      if (!mounted || _stopping || _suppressComplete || _advancing) return;
       if (_mode == _PlayMode.ayahByAyah &&
           state.processingState == ProcessingState.completed) {
-        _playNextAyah();
+        _advancing = true;
+        _playNextAyah().whenComplete(() {
+          _advancing = false;
+        });
       }
     });
   }
@@ -180,18 +184,18 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     _setCurrentAyah(ayah);
     try {
       await _player.setUrl(url);
-      await _player.play();
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _message = 'تعذّر تشغيل الآية. تأكد من اتصال الإنترنت ثم أعد المحاولة.';
-      });
-    } finally {
       if (mounted) {
         setState(() {
           _loadingAudio = false;
         });
       }
+      await _player.play();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _message = 'تعذّر تشغيل الآية. تأكد من اتصال الإنترنت ثم أعد المحاولة.';
+        _loadingAudio = false;
+      });
     }
   }
 
@@ -214,10 +218,20 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     if (_player.playing) {
       await _player.pause();
     } else {
-      if (_player.audioSource == null) {
-        await _playSelected();
+      if (_mode == _PlayMode.ayahByAyah) {
+        if (_player.processingState == ProcessingState.completed || _currentAyah == null) {
+          await _playAyah(_currentAyah ?? 1);
+        } else if (_player.audioSource == null) {
+          await _playAyah(_currentAyah ?? 1);
+        } else {
+          await _player.play();
+        }
       } else {
-        await _player.play();
+        if (_player.audioSource == null || _player.processingState == ProcessingState.completed) {
+          await _playSelected();
+        } else {
+          await _player.play();
+        }
       }
     }
 
@@ -228,6 +242,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
   Future<void> _stop() async {
     _suppressComplete = true;
+    _advancing = false;
     await _player.stop();
     _setCurrentAyah(null);
     _suppressComplete = false;
@@ -333,6 +348,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                   selected: {_mode},
                   onSelectionChanged: (v) async {
                     _suppressComplete = true;
+                    _advancing = false;
                     await _player.stop();
                     _suppressComplete = false;
                     _setCurrentAyah(null);
@@ -363,7 +379,9 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                           ),
                       ],
                       onChanged: (reciter) async {
+                        _suppressComplete = true;
                         await _player.stop();
+                        _suppressComplete = false;
 
                         setState(() {
                           _selected = reciter;
@@ -390,14 +408,21 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                     ],
                     onChanged: (r) async {
                       if (r == null) return;
+                      final wasPlaying = _player.playing;
+                      final current = _currentAyah;
                       _suppressComplete = true;
                       await _player.stop();
                       _suppressComplete = false;
-                      _setCurrentAyah(null);
                       setState(() {
                         _ayahReciter = r;
                         _message = null;
                       });
+                      if (current != null) {
+                        _setCurrentAyah(current);
+                        if (wasPlaying) {
+                          await _playAyah(current);
+                        }
+                      }
                     },
                   ),
                   const SizedBox(height: 8),
