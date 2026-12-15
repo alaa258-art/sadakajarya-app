@@ -183,19 +183,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                       ),
                       const SizedBox(height: 18),
                       for (final ayah in ayahs)
-                        Container(
+                        AnimatedContainer(
                           key: _ayahKeys.putIfAbsent(ayah.ayah, () => GlobalKey()),
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeInOut,
                           decoration: BoxDecoration(
                             color: _currentAyah == ayah.ayah
-                                ? const Color(0xFF2F6B58).withValues(alpha: 0.10)
+                                ? const Color(0xFFE6F2EC)
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            border: _currentAyah == ayah.ayah
-                                ? Border.all(color: const Color(0xFF2F6B58).withValues(alpha: 0.35))
-                                : null,
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          margin: const EdgeInsets.only(bottom: 2),
                           child: Text.rich(
                             TextSpan(
                               children: [
