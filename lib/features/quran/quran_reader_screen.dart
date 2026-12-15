@@ -27,6 +27,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
   double _fontSize = 25;
   bool _showControls = false;
   int? _currentAyah;
+  final Map<int, GlobalKey> _ayahKeys = {};
 
   @override
   void initState() {
@@ -165,62 +166,77 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                           setState(() {
                             _currentAyah = ayah;
                           });
+                          if (ayah != null) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              final ctx = _ayahKeys[ayah]?.currentContext;
+                              if (ctx != null) {
+                                Scrollable.ensureVisible(
+                                  ctx,
+                                  duration: const Duration(milliseconds: 350),
+                                  curve: Curves.easeInOut,
+                                  alignment: 0.3,
+                                );
+                              }
+                            });
+                          }
                         },
                       ),
                       const SizedBox(height: 18),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            for (final ayah in ayahs) ...[
-                              TextSpan(
-                                text: ayah.text,
-                                style: _currentAyah == ayah.ayah
-                                    ? TextStyle(
-                                        backgroundColor: const Color(0xFF2F6B58)
-                                            .withValues(alpha: 0.14),
-                                      )
-                                    : null,
-                              ),
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Container(
-                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: _currentAyah == ayah.ayah
-                                        ? const Color(0xFF2F6B58)
-                                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text(
-                                    '\u06DD${_arabicNumber(ayah.ayah)}',
-                                    style: TextStyle(
-                                      fontFamily: 'AmiriQuran',
+                      for (final ayah in ayahs)
+                        Container(
+                          key: _ayahKeys.putIfAbsent(ayah.ayah, () => GlobalKey()),
+                          decoration: BoxDecoration(
+                            color: _currentAyah == ayah.ayah
+                                ? const Color(0xFF2F6B58).withValues(alpha: 0.10)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: _currentAyah == ayah.ayah
+                                ? Border.all(color: const Color(0xFF2F6B58).withValues(alpha: 0.35))
+                                : null,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          margin: const EdgeInsets.only(bottom: 4),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: ayah.text),
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Container(
+                                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
                                       color: _currentAyah == ayah.ayah
-                                          ? Colors.white
-                                          : Theme.of(context).colorScheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: _fontSize * 0.72,
-                                      height: 1.6,
+                                          ? const Color(0xFF2F6B58)
+                                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Text(
+                                      '\u06DD${_arabicNumber(ayah.ayah)}',
+                                      style: TextStyle(
+                                        fontFamily: 'AmiriQuran',
+                                        color: _currentAyah == ayah.ayah
+                                            ? Colors.white
+                                            : Theme.of(context).colorScheme.primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: _fontSize * 0.72,
+                                        height: 1.6,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ],
+                              ],
+                            ),
+                            textAlign: TextAlign.justify,
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              fontFamily: 'AmiriQuran',
+                              fontSize: _fontSize,
+                              height: 2.2,
+                              color: Theme.of(context).textTheme.bodyLarge?.color,
+                            ),
+                          ),
                         ),
-                        textAlign: TextAlign.justify,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: 'AmiriQuran',
-                          fontSize: _fontSize,
-                          height: 2.4,
-                          color: Theme.of(context)
-                              .textTheme
-                              .bodyLarge
-                              ?.color,
-                        ),
-                      ),
                       const SizedBox(height: 28),
                       FilledButton.icon(
                         onPressed: () async {
