@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/arabic_digits.dart';
 import 'quran_ayah.dart';
 import 'quran_repository.dart';
 import 'quran_audio_player.dart';
 import 'surah_data.dart';
+import 'tafsir_panel.dart';
+import 'tafsir_repository.dart';
 
 class QuranReaderScreen extends StatefulWidget {
   final SurahInfo surah;
+  final int? initialAyah;
+  final TafsirRepository? tafsirRepository;
+  final bool showAudioPlayer;
 
   const QuranReaderScreen({
     super.key,
     required this.surah,
+    this.initialAyah,
+    this.tafsirRepository,
+    this.showAudioPlayer = true,
   });
 
   @override
@@ -21,12 +30,16 @@ class QuranReaderScreen extends StatefulWidget {
 class _QuranReaderScreenState extends State<QuranReaderScreen> {
   final QuranRepository _repository = QuranRepository();
   final ScrollController _scrollController = ScrollController();
+  late final TafsirRepository _tafsirRepository =
+      widget.tafsirRepository ?? TafsirRepository();
 
   late Future<List<QuranAyah>> _ayahsFuture;
 
   double _fontSize = 25;
   bool _showControls = false;
   int? _currentAyah;
+  int? _tafsirAyah;
+  bool _didScrollToInitialAyah = false;
   final Map<int, GlobalKey> _ayahKeys = {};
 
   @override
@@ -52,6 +65,26 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
     super.dispose();
   }
 
+  void _scrollToAyah(int ayah) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _ayahKeys[ayah]?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeInOut,
+          alignment: 0.3,
+        );
+      }
+    });
+  }
+
+  void _toggleTafsir(int ayah) {
+    setState(() {
+      _tafsirAyah = _tafsirAyah == ayah ? null : ayah;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -65,7 +98,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'حجم خط القراءة',
+            tooltip: 'حجم خط المصحف',
             icon: const Icon(Icons.text_fields),
             onPressed: () {
               setState(() {
@@ -82,9 +115,8 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
             child: _showControls
                 ? Material(
                     key: const ValueKey('font-controls'),
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -99,7 +131,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                               max: 40,
                               divisions: 10,
                               value: _fontSize,
-                              label: _arabicNumber(_fontSize.round()),
+                              label: arabicDigits(_fontSize.round()),
                               onChanged: (value) {
                                 setState(() {
                                   _fontSize = value;
@@ -107,7 +139,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                               },
                             ),
                           ),
-                          Text(_arabicNumber(_fontSize.round())),
+                          Text(arabicDigits(_fontSize.round())),
                         ],
                       ),
                     ),
@@ -143,8 +175,15 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
                 if (ayahs.isEmpty) {
                   return const Center(
-                    child: Text('لم يتم العثور على آيات السورة'),
+                    child: Text('تعذّر تحميل آيات هذه السورة.'),
                   );
+                }
+
+                if (widget.initialAyah != null && !_didScrollToInitialAyah) {
+                  _didScrollToInitialAyah = true;
+                  final target = widget.initialAyah!;
+                  _currentAyah = target;
+                  _scrollToAyah(target);
                 }
 
                 return SelectionArea(
@@ -159,84 +198,126 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                     children: [
                       _SurahHeader(surah: widget.surah),
                       const SizedBox(height: 12),
-                      QuranAudioPlayer(
-                        surahNumber: widget.surah.number,
-                        ayahCount: widget.surah.ayahCount,
-                        onAyahChanged: (ayah) {
-                          setState(() {
-                            _currentAyah = ayah;
-                          });
-                          if (ayah != null) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              final ctx = _ayahKeys[ayah]?.currentContext;
-                              if (ctx != null) {
-                                Scrollable.ensureVisible(
-                                  ctx,
-                                  duration: const Duration(milliseconds: 350),
-                                  curve: Curves.easeInOut,
-                                  alignment: 0.3,
-                                );
-                              }
+                      if (widget.showAudioPlayer)
+                        QuranAudioPlayer(
+                          surahNumber: widget.surah.number,
+                          ayahCount: widget.surah.ayahCount,
+                          onAyahChanged: (ayah) {
+                            setState(() {
+                              _currentAyah = ayah;
                             });
-                          }
-                        },
+                            if (ayah != null) {
+                              _scrollToAyah(ayah);
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'اضغط على أي آية لعرض تفسيرها الميسر',
+                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 10),
                       for (final ayah in ayahs)
-                        AnimatedContainer(
-                          key: _ayahKeys.putIfAbsent(ayah.ayah, () => GlobalKey()),
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeInOut,
-                          decoration: BoxDecoration(
-                            color: _currentAyah == ayah.ayah
-                                ? (Theme.of(context).brightness == Brightness.dark
-                                    ? const Color(0xFF2F6B58).withValues(alpha: 0.35)
-                                    : const Color(0xFFE6F2EC))
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          margin: const EdgeInsets.only(bottom: 2),
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: ayah.text),
-                                WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: _currentAyah == ayah.ayah
-                                          ? const Color(0xFF2F6B58)
-                                          : Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Text(
-                                      '\u06DD${_arabicNumber(ayah.ayah)}',
-                                      style: TextStyle(
-                                        fontFamily: 'AmiriQuran',
-                                        color: _currentAyah == ayah.ayah
-                                            ? Colors.white
-                                            : Theme.of(context).colorScheme.primary,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: _fontSize * 0.72,
-                                        height: 1.6,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AnimatedContainer(
+                              key: _ayahKeys.putIfAbsent(
+                                ayah.ayah,
+                                () => GlobalKey(),
+                              ),
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeInOut,
+                              decoration: BoxDecoration(
+                                color: _currentAyah == ayah.ayah
+                                    ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? const Color(0xFF2F6B58)
+                                            .withValues(alpha: 0.35)
+                                        : const Color(0xFFE6F2EC))
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              margin: const EdgeInsets.only(bottom: 2),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _toggleTafsir(ayah.ayah),
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(text: ayah.text),
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _currentAyah == ayah.ayah
+                                                ? const Color(0xFF2F6B58)
+                                                : Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.08),
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          child: Text(
+                                            '\u06DD${arabicDigits(ayah.ayah)}',
+                                            style: TextStyle(
+                                              fontFamily: 'AmiriQuran',
+                                              color: _currentAyah == ayah.ayah
+                                                  ? Colors.white
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: _fontSize * 0.72,
+                                              height: 1.6,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
+                                  ),
+                                  textAlign: TextAlign.justify,
+                                  textDirection: TextDirection.rtl,
+                                  style: TextStyle(
+                                    fontFamily: 'AmiriQuran',
+                                    fontSize: _fontSize,
+                                    height: 2.2,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.color,
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                            textAlign: TextAlign.justify,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontFamily: 'AmiriQuran',
-                              fontSize: _fontSize,
-                              height: 2.2,
-                              color: Theme.of(context).textTheme.bodyLarge?.color,
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeInOut,
+                              child: _tafsirAyah == ayah.ayah
+                                  ? AyahTafsirPanel(
+                                      surah: widget.surah.number,
+                                      ayah: ayah.ayah,
+                                      repository: _tafsirRepository,
+                                      onClose: () => _toggleTafsir(
+                                        ayah.ayah,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                          ],
                         ),
                       const SizedBox(height: 28),
                       FilledButton.icon(
@@ -255,12 +336,14 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('تم حفظ موضع القراءة'),
+                              content: Text(
+                                'تم حفظ موضعك في هذه السورة',
+                              ),
                             ),
                           );
                         },
                         icon: const Icon(Icons.bookmark_add_outlined),
-                        label: const Text('حفظ موضع القراءة'),
+                        label: const Text('حفظ موضعي في هذه السورة'),
                       ),
                     ],
                   ),
@@ -271,16 +354,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
         ],
       ),
     );
-  }
-
-  String _arabicNumber(int number) {
-    const digits = '٠١٢٣٤٥٦٧٨٩';
-
-    return number
-        .toString()
-        .split('')
-        .map((character) => digits[int.parse(character)])
-        .join();
   }
 }
 
@@ -303,7 +376,7 @@ class _SurahHeader extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              'سُورَةُ ${surah.name}',
+              'بسم الله الرحمن الرحيم',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontFamily: 'Amiri',
@@ -313,8 +386,8 @@ class _SurahHeader extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'سورة رقم ${_arabicNumber(surah.number)}، '
-              'وعدد آياتها ${_arabicNumber(surah.ayahCount)}',
+              'سورة ${surah.name} — ترتيبها ${arabicDigits(surah.number)} '
+              'وعدد آياتها ${arabicDigits(surah.ayahCount)}',
               textAlign: TextAlign.center,
               textDirection: TextDirection.rtl,
             ),
@@ -322,16 +395,6 @@ class _SurahHeader extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _arabicNumber(int number) {
-    const digits = '٠١٢٣٤٥٦٧٨٩';
-
-    return number
-        .toString()
-        .split('')
-        .map((character) => digits[int.parse(character)])
-        .join();
   }
 }
 
@@ -359,7 +422,7 @@ class _ErrorView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'تعذر تحميل نص القرآن',
+              'تعذّر تحميل آيات السورة',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 17,

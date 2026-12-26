@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/arabic_digits.dart';
+import '../stories/stories_screen.dart';
 import 'quran_reader_screen.dart';
 import 'surah_data.dart';
 
@@ -43,6 +45,14 @@ class _QuranScreenState extends State<QuranScreen> {
     await _loadLastSurah();
   }
 
+  Future<void> _openStories() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const StoriesScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredSurahs = surahs.where((surah) {
@@ -52,8 +62,7 @@ class _QuranScreenState extends State<QuranScreen> {
         return true;
       }
 
-      return surah.name.contains(query) ||
-          surah.number.toString() == query;
+      return surah.name.contains(query) || surah.number.toString() == query;
     }).toList(growable: false);
 
     return Column(
@@ -75,6 +84,25 @@ class _QuranScreenState extends State<QuranScreen> {
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
               ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          child: Card(
+            color: Theme.of(context)
+                .colorScheme
+                .primaryContainer
+                .withValues(alpha: 0.45),
+            child: ListTile(
+              leading: const Icon(Icons.auto_stories_outlined),
+              title: const Text('قصص الأنبياء والسور'),
+              subtitle: const Text(
+                'ملخصات من آيات القرآن مع فتح المرجع مباشرة، '
+                'اضغط على أي آية في المصحف لعرض التفسير الميسر',
+              ),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: _openStories,
             ),
           ),
         ),
@@ -105,7 +133,7 @@ class _QuranScreenState extends State<QuranScreen> {
                 margin: EdgeInsets.zero,
                 child: ListTile(
                   leading: CircleAvatar(
-                    child: Text(_arabicNumber(surah.number)),
+                    child: Text(arabicDigits(surah.number)),
                   ),
                   title: Text(
                     'سورة ${surah.name}',
@@ -114,7 +142,7 @@ class _QuranScreenState extends State<QuranScreen> {
                     ),
                   ),
                   subtitle: Text(
-                    '${_arabicNumber(surah.ayahCount)} آية',
+                    '${arabicDigits(surah.ayahCount)} آية',
                   ),
                   trailing: const Icon(Icons.chevron_left),
                   onTap: () => _openSurah(surah),
@@ -125,15 +153,5 @@ class _QuranScreenState extends State<QuranScreen> {
         ),
       ],
     );
-  }
-
-  String _arabicNumber(int number) {
-    const digits = '٠١٢٣٤٥٦٧٨٩';
-
-    return number
-        .toString()
-        .split('')
-        .map((character) => digits[int.parse(character)])
-        .join();
   }
 }

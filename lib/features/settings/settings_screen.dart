@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/app.dart';
 import '../home/home_screen.dart';
 import '../prayer/prayer_methods.dart';
+import '../quran/tafsir_repository.dart';
 import '../sadaqah/sadaqah_store.dart';
 import '../tadabbur/tadabbur_store.dart';
 import 'settings_store.dart';
@@ -290,6 +291,8 @@ class SettingsScreen extends ConsumerWidget {
     } catch (_) {
       // حتى إن تعذّر المسح، نعيد الواجهة إلى حالتها الابتدائية.
     }
+
+    await TafsirRepository().clearCache();
 
     ref.read(settingsProvider.notifier).resetAll();
     ref.read(sadaqahProvider.notifier).clearAll();
