@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// تفسير الميسر (مجمع الملك فهد لطباعة المصحف الشريف).
 /// يُجلب عند الطلب من واجهة alquran.cloud ويُحفظ محليًا على الجهاز
@@ -34,6 +36,17 @@ class TafsirRepository {
 
   Future<Map<int, String>> _loadSurahCache(int surah) async {
     try {
+      if (kIsWeb) {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString('tafsir_muyassar_$surah');
+        if (raw == null) {
+          return {};
+        }
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        return decoded.map(
+          (key, value) => MapEntry(int.parse(key), value as String),
+        );
+      }
       final dir = await _cacheDir;
       final file = File('${dir.path}/$surah.json');
       if (!await file.exists()) {
@@ -52,6 +65,15 @@ class TafsirRepository {
   /// يحذف التفسيرات المحفوظة محليًا (يُستدعى من «حذف جميع البيانات»).
   Future<void> clearCache() async {
     try {
+      if (kIsWeb) {
+        final prefs = await SharedPreferences.getInstance();
+        for (final key in prefs.getKeys()) {
+          if (key.startsWith('tafsir_muyassar_')) {
+            await prefs.remove(key);
+          }
+        }
+        return;
+      }
       final dir = await _cacheDir;
       if (await dir.exists()) {
         await dir.delete(recursive: true);
@@ -117,6 +139,14 @@ class TafsirRepository {
     }
 
     Future<void> write() async {
+      if (kIsWeb) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'tafsir_muyassar_$surah',
+          jsonEncode(updated.map((key, value) => MapEntry(key.toString(), value))),
+        );
+        return;
+      }
       final dir = await _cacheDir;
       if (!await dir.exists()) {
         await dir.create(recursive: true);
