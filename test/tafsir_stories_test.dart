@@ -94,21 +94,24 @@ void main() {
       expect(cached, text);
     });
 
-    testWidgets('يعرض لوحة التفسير عند الضغط على آية مع ذكر المصدر',
+    testWidgets('يعرض لوحة التفسير عند الضغط على آية مع ذكر المصدر ويطبّق حجم الخط المحفوظ',
         (tester) async {
+      SharedPreferences.setMockInitialValues({'quran_font_size': 34.0});
       await tester.binding.setSurfaceSize(const Size(430, 1000));
       addTearDown(() async {
         await tester.binding.setSurfaceSize(null);
       });
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: QuranReaderScreen(
-            surah: surahs[0],
-            tafsirRepository: _InMemoryTafsirRepository(
-              'تفسير تجريبي للآية الأولى.',
+        ProviderScope(
+          child: MaterialApp(
+            home: QuranReaderScreen(
+              surah: surahs[0],
+              tafsirRepository: _InMemoryTafsirRepository(
+                'تفسير تجريبي للآية الأولى.',
+              ),
+              showAudioPlayer: false,
             ),
-            showAudioPlayer: false,
           ),
         ),
       );
@@ -126,6 +129,11 @@ void main() {
                 false),
       );
       expect(ayahText, findsWidgets);
+      expect(
+        tester.widget<Text>(ayahText.first).style?.fontSize,
+        34.0,
+        reason: 'حجم خط القرآن المحفوظ في الإعدادات يجب أن يُطبَّق في القارئ',
+      );
 
       await tester.tap(ayahText.first);
       await tester.pump();
@@ -134,6 +142,7 @@ void main() {
       expect(find.textContaining('تفسير تجريبي للآية الأولى'), findsOneWidget);
       expect(find.textContaining(TafsirRepository.sourceLabel), findsOneWidget);
     });
+
   });
 
   group('القصص ومراجعها', () {
@@ -210,8 +219,10 @@ void main() {
       });
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: StoryDetailScreen(story: prophetStories.first),
+        ProviderScope(
+          child: MaterialApp(
+            home: StoryDetailScreen(story: prophetStories.first),
+          ),
         ),
       );
 

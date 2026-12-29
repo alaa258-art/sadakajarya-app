@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/arabic_digits.dart';
+import '../settings/settings_store.dart';
 import 'quran_ayah.dart';
 import 'quran_repository.dart';
 import 'quran_audio_player.dart';
@@ -9,7 +11,7 @@ import 'surah_data.dart';
 import 'tafsir_panel.dart';
 import 'tafsir_repository.dart';
 
-class QuranReaderScreen extends StatefulWidget {
+class QuranReaderScreen extends ConsumerStatefulWidget {
   final SurahInfo surah;
   final int? initialAyah;
   final TafsirRepository? tafsirRepository;
@@ -24,10 +26,10 @@ class QuranReaderScreen extends StatefulWidget {
   });
 
   @override
-  State<QuranReaderScreen> createState() => _QuranReaderScreenState();
+  ConsumerState<QuranReaderScreen> createState() => _QuranReaderScreenState();
 }
 
-class _QuranReaderScreenState extends State<QuranReaderScreen> {
+class _QuranReaderScreenState extends ConsumerState<QuranReaderScreen> {
   final QuranRepository _repository = QuranRepository();
   final ScrollController _scrollController = ScrollController();
   late final TafsirRepository _tafsirRepository =
@@ -35,7 +37,6 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
   late Future<List<QuranAyah>> _ayahsFuture;
 
-  double _fontSize = 25;
   bool _showControls = false;
   int? _currentAyah;
   int? _tafsirAyah;
@@ -87,6 +88,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final fontSize = ref.watch(settingsProvider).quranFontSize;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -127,19 +129,16 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                           const Text('حجم الخط'),
                           Expanded(
                             child: Slider(
-                              min: 20,
+                              min: 16,
                               max: 40,
-                              divisions: 10,
-                              value: _fontSize,
-                              label: arabicDigits(_fontSize.round()),
-                              onChanged: (value) {
-                                setState(() {
-                                  _fontSize = value;
-                                });
-                              },
+                              divisions: 12,
+                              value: fontSize,
+                              label: arabicDigits(fontSize.round()),
+                              onChanged:
+                                  ref.read(settingsProvider.notifier).setFontSize,
                             ),
                           ),
-                          Text(arabicDigits(_fontSize.round())),
+                          Text(arabicDigits(fontSize.round())),
                         ],
                       ),
                     ),
@@ -280,7 +279,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                                       .colorScheme
                                                       .primary,
                                               fontWeight: FontWeight.bold,
-                                              fontSize: _fontSize * 0.72,
+                                              fontSize: fontSize * 0.72,
                                               height: 1.6,
                                             ),
                                           ),
@@ -292,7 +291,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                                   textDirection: TextDirection.rtl,
                                   style: TextStyle(
                                     fontFamily: 'AmiriQuran',
-                                    fontSize: _fontSize,
+                                    fontSize: fontSize,
                                     height: 2.2,
                                     color: Theme.of(context)
                                         .textTheme

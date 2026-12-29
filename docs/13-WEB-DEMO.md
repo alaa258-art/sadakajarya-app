@@ -37,6 +37,7 @@ https://alaa258-art.github.io/sadakajarya-app/demo/
 | **التفسير الميسر عند الضغط على أي آية** (`api.alquran.cloud`) مع كاش في `SharedPreferences` | ✅ |
 | **قصص الأنبياء والسور** من آيات القرآن مع مراجع تفتح القارئ | ✅ |
 | الإعدادات والحفظ المحلي في المتصفح | ✅ |
+| **حجم خط القرآن**: مربوط بإعداد «حجم خط القرآن» ويُحفظ بعد التغيير (من الإعدادات أو من منزلق القارئ) | ✅ |
 
 ## ما لا يعمل في المتصفح (مقصود وموضّح داخل الواجهة)
 
@@ -66,19 +67,23 @@ https://play.google.com/apps/testing/com.sadakajarya.app
 flutter build web --release \
   --base-href /sadakajarya-app/demo/ \
   --output docs/demo
-git add docs/demo
+git add web docs/demo
 git commit -m "Web demo: refresh preview"
 git push
 ```
+
+> العناوين العربية وأيقونة أندرويد الحقيقية موجودة في `web/index.html` و`web/manifest.json`
+> و`web/icons/` حتى لا يعيد البناء استبدالها بالقيم الافتراضية عند كل تحديث.
 
 ثم انتظر دقيقة وافتح الرابط من جديد. GitHub Pages ينشر تلقائيًا.
 
 > لا ترفع `versionCode` من أجل الويب — الويب لا يستخدمه، والنسخة المنشورة على Play
 > تبقى `1.0.3 (7)` كما هي.
 >
-> ملاحظة تقنية: كاش التفسير على الويب يُخزَّن في `SharedPreferences` بدل ملفات
+> ملاحظات تقنية: كاش التفسير على الويب يُخزَّن في `SharedPreferences` بدل ملفات
 > `dart:io` غير المدعومة في المتصفح، بينما يبقى الكاش على أندرويد كما هو في
-> `tafsir_muyassar/{surah}.json`.
+> `tafsir_muyassar/{surah}.json`. وحجم خط القرآن مشترك بين شاشة الإعدادات وقارئ
+> المصحف عبر `settingsProvider` ومحفوظ في `quran_font_size`.
 
 ## الخصوصية
 

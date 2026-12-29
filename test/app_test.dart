@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sadakajarya/app/app.dart';
 import 'package:sadakajarya/features/prayer/prayer_methods.dart';
 import 'package:sadakajarya/features/prayer/prayer_page.dart';
+import 'package:sadakajarya/features/settings/settings_store.dart';
 
 void main() {
   setUp(() {
@@ -148,6 +149,18 @@ void main() {
     expect(find.text('حجم خط القرآن'), findsOneWidget);
     expect(find.text('التذكيرات'), findsOneWidget);
     expect(find.text('الخصوصية والبيانات'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SadakaApp)),
+    );
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    slider.onChanged!(40.0);
+    await tester.pumpAndSettle();
+
+    expect(container.read(settingsProvider).quranFontSize, 40.0);
+    expect(find.text('40 نقطة'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getDouble('quran_font_size'), 40.0);
   });
 
   testWidgets('الإعدادات تعرض طريقة حساب المواقيت وتتيح تغييرها', (tester) async {
