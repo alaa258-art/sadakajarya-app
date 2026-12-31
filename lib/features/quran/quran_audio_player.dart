@@ -37,6 +37,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   bool _stopping = false;
   bool _suppressComplete = false;
   bool _advancing = false;
+  int _playRequestId = 0;
+  int? _lastAutoAdvancedFromAyah;
 
   @override
   void initState() {
@@ -46,10 +48,20 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
       if (!mounted || _stopping || _suppressComplete || _advancing) return;
       if (_mode == _PlayMode.ayahByAyah &&
           state.processingState == ProcessingState.completed) {
+        final finishedAyah = _currentAyah;
+        if (finishedAyah == null) return;
+        // تجاهل حدث اكتمال مكرر لنفس الآية (يحدث على بعض منصات iOS/الويب).
+        if (_lastAutoAdvancedFromAyah == finishedAyah) return;
+        _lastAutoAdvancedFromAyah = finishedAyah;
         _advancing = true;
-        _playNextAyah().whenComplete(() {
+        _playNextAyah(fromAyah: finishedAyah).whenComplete(() {
           _advancing = false;
         });
+      } else if (state.processingState != ProcessingState.completed) {
+        // نسمح بالتقدم التلقائي مرة أخرى عند بدء/تشغيل آية جديدة.
+        if (_currentAyah != _lastAutoAdvancedFromAyah) {
+          _lastAutoAdvancedFromAyah = null;
+        }
       }
     });
   }
@@ -175,6 +187,7 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
 
   Future<void> _playAyah(int ayah) async {
     if (ayah < 1 || ayah > widget.ayahCount) return;
+    final requestId = ++_playRequestId;
     final url = _ayahReciter.urlFor(widget.surahNumber, ayah);
     setState(() {
       _loadingAudio = true;
@@ -183,15 +196,16 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     });
     _setCurrentAyah(ayah);
     try {
+      await _player.stop();
+      if (!mounted || requestId != _playRequestId) return;
       await _player.setUrl(url);
-      if (mounted) {
-        setState(() {
-          _loadingAudio = false;
-        });
-      }
+      if (!mounted || requestId != _playRequestId) return;
+      setState(() {
+        _loadingAudio = false;
+      });
       await _player.play();
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || requestId != _playRequestId) return;
       setState(() {
         _message = 'تعذّر تشغيل الآية. تأكد من اتصال الإنترنت ثم أعد المحاولة.';
         _loadingAudio = false;
@@ -199,8 +213,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
     }
   }
 
-  Future<void> _playNextAyah() async {
-    final next = (_currentAyah ?? 0) + 1;
+  Future<void> _playNextAyah({int? fromAyah}) async {
+    final next = (fromAyah ?? _currentAyah ?? 0) + 1;
     if (next > widget.ayahCount) {
       _setCurrentAyah(null);
       return;
@@ -243,6 +257,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
   Future<void> _stop() async {
     _suppressComplete = true;
     _advancing = false;
+    _playRequestId++;
+    _lastAutoAdvancedFromAyah = null;
     await _player.stop();
     _setCurrentAyah(null);
     _suppressComplete = false;
@@ -349,6 +365,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                   onSelectionChanged: (v) async {
                     _suppressComplete = true;
                     _advancing = false;
+                    _playRequestId++;
+                    _lastAutoAdvancedFromAyah = null;
                     await _player.stop();
                     _suppressComplete = false;
                     _setCurrentAyah(null);
@@ -380,6 +398,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                       ],
                       onChanged: (reciter) async {
                         _suppressComplete = true;
+                        _playRequestId++;
+                        _lastAutoAdvancedFromAyah = null;
                         await _player.stop();
                         _suppressComplete = false;
 
@@ -411,6 +431,8 @@ class _QuranAudioPlayerState extends State<QuranAudioPlayer> {
                       final wasPlaying = _player.playing;
                       final current = _currentAyah;
                       _suppressComplete = true;
+                      _playRequestId++;
+                      _lastAutoAdvancedFromAyah = null;
                       await _player.stop();
                       _suppressComplete = false;
                       setState(() {
